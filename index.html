@@ -133,7 +133,22 @@
   .btn-bill-clear { background: #fff; color: var(--muted); border: 1.5px solid var(--line); border-radius: 8px; padding: 10px 14px; font-size: 13.5px; cursor: pointer; }
   .bill-empty-hint { font-size: 12.5px; color: var(--muted); padding: 10px 0; text-align: center; }
 
-  #printArea { display: none; }
+  #pdfRenderArea { font-family: Arial, "Noto Sans Devanagari", sans-serif; color: #000; padding: 18px; }
+  #pdfRenderArea .pr-head { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 14px; }
+  #pdfRenderArea .pr-head h2 { margin: 0 0 3px; font-size: 19px; }
+  #pdfRenderArea .pr-head .pr-sub { font-size: 12px; color: #333; }
+  #pdfRenderArea .pr-title { text-align: center; font-size: 15px; font-weight: 700; margin: 8px 0 14px; text-decoration: underline; }
+  #pdfRenderArea .pr-meta { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 12px; }
+  #pdfRenderArea .pr-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  #pdfRenderArea .pr-table th, #pdfRenderArea .pr-table td { border: 1px solid #000; padding: 6px 8px; }
+  #pdfRenderArea .pr-table th { background: #eee; text-align: left; }
+  #pdfRenderArea .pr-table td.num, #pdfRenderArea .pr-table th.num { text-align: right; }
+  #pdfRenderArea .pr-totals { width: 100%; margin-top: 2px; border-collapse: collapse; font-size: 13px; }
+  #pdfRenderArea .pr-totals td { padding: 5px 8px; border: none; }
+  #pdfRenderArea .pr-totals td.lbl { text-align: right; color: #333; }
+  #pdfRenderArea .pr-totals td.val { text-align: right; width: 120px; font-weight: 700; }
+  #pdfRenderArea .pr-totals tr.grand td { font-size: 15px; font-weight: 800; border-top: 2px solid #000; }
+  #pdfRenderArea .pr-foot { margin-top: 30px; display: flex; justify-content: space-between; font-size: 12px; }
 
   .table-scroll {
     overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px;
@@ -213,29 +228,6 @@
     .toast { font-size: 12.5px; }
   }
 
-  @media print {
-    body * { visibility: hidden; }
-    #printArea, #printArea * { visibility: visible; }
-    #printArea {
-      display: block; position: absolute; left: 0; top: 0; width: 100%;
-      padding: 18px; font-family: Arial, "Noto Sans Devanagari", sans-serif; color: #000;
-    }
-    .pr-head { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 14px; }
-    .pr-head h2 { margin: 0 0 3px; font-size: 19px; }
-    .pr-head .pr-sub { font-size: 12px; color: #333; }
-    .pr-title { text-align: center; font-size: 15px; font-weight: 700; margin: 8px 0 14px; text-decoration: underline; }
-    .pr-meta { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 12px; }
-    .pr-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .pr-table th, .pr-table td { border: 1px solid #000; padding: 6px 8px; }
-    .pr-table th { background: #eee; text-align: left; }
-    .pr-table td.num, .pr-table th.num { text-align: right; }
-    .pr-totals { width: 100%; margin-top: 2px; border-collapse: collapse; font-size: 13px; }
-    .pr-totals td { padding: 5px 8px; border: none; }
-    .pr-totals td.lbl { text-align: right; color: #333; }
-    .pr-totals td.val { text-align: right; width: 120px; font-weight: 700; }
-    .pr-totals tr.grand td { font-size: 15px; font-weight: 800; border-top: 2px solid #000; }
-    .pr-foot { margin-top: 30px; display: flex; justify-content: space-between; font-size: 12px; }
-  }
 </style>
 </head>
 <body>
@@ -290,7 +282,8 @@
     </div>
 
     <div class="bill-actions">
-      <button class="btn-bill-print" id="billPrintBtn">🖨️ Print / Save PDF</button>
+      <button class="btn-bill-print" id="billPrintBtn">🖨️ Print</button>
+      <button class="btn-bill-print" id="billPdfBtn">⬇️ Save PDF</button>
       <button class="btn-bill-clear" id="billClearBtn">Clear</button>
     </div>
   </div>
@@ -317,7 +310,9 @@
   <div class="footer-note" id="footerNote"></div>
 </div>
 <div id="toastHost"></div>
-<div id="printArea"></div>
+<div id="pdfRenderArea" style="position:absolute; left:-9999px; top:0; width:700px; background:#fff;"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 // ====== CONFIG ======
 const API_URL = "https://script.google.com/macros/s/AKfycbxc19MtnIOcHvsXV8mib9z2pDDTSzH6J4Xi9pC45kl1GHbTHuc8ll9-_sVr8gN4MPQgFg/exec";
@@ -688,7 +683,10 @@ billSearch.addEventListener('input', () => {
     '<div class="bill-suggest-item" data-idx="' + i + '">' +
       esc(r.item_hi || r.item_en) +
       (r.item_hi && r.item_en ? ' <span class="s-sub">(' + esc(r.item_en) + ')</span>' : '') +
-      '<div class="s-sub">' + esc(r.unit || '') + (r.selling ? ' · Selling ₹' + esc(r.selling) : (r.rate ? ' · Rate ₹' + esc(r.rate) : '')) + '</div>' +
+      '<div class="s-sub">' + esc(r.unit || '') +
+        (r.rate ? ' · Buy ₹' + esc(r.rate) : ' · Buy —') +
+        (r.selling ? ' · Sell ₹' + esc(r.selling) : ' · Sell —') +
+      '</div>' +
     '</div>'
   ).join('');
   billSuggest.classList.add('open');
@@ -697,7 +695,9 @@ billSearch.addEventListener('input', () => {
       ev.preventDefault();
       const r = matches[parseInt(el.getAttribute('data-idx'), 10)];
       billSelectedItem = r;
-      billPicked.textContent = r.item_hi || r.item_en;
+      billPicked.innerHTML = '<b>' + esc(r.item_hi || r.item_en) + '</b>' +
+        '<div class="s-sub">Buy: ' + (r.rate ? '₹' + esc(r.rate) : '—') +
+        ' &nbsp;|&nbsp; Sell: ' + (r.selling ? '₹' + esc(r.selling) : '—') + '</div>';
       billPicked.classList.remove('empty');
       billRateInp.value = r.selling || r.rate || '';
       billQtyInp.value = '1';
@@ -791,11 +791,14 @@ billClearBtn.addEventListener('click', () => {
   renderBillTable();
 });
 
-billPrintBtn.addEventListener('click', () => {
-  if (!billItems.length) {
-    showToast('Pehle kam se kam ek item bill me add karein', 'err');
-    return;
-  }
+function sanitizeForFilename(s) {
+  return String(s || '').trim()
+    .replace(/[^a-zA-Z0-9ऀ-ॿ\- ]/g, '')
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_') || 'Customer';
+}
+
+function buildBillBodyHtml() {
   const customer = billCustomerInp.value.trim() || '—';
   const type = billTypeSel.value;
   const subtotal = billItems.reduce((s, it) => s + (it.qty * it.rate || 0), 0);
@@ -813,8 +816,7 @@ billPrintBtn.addEventListener('click', () => {
       '</tr>';
   });
 
-  document.getElementById('printArea').innerHTML =
-    '<div class="pr-head"><h2>Sri Balaji Traders &amp; A.P. Traders</h2><div class="pr-sub">Wholesale Perfume &amp; General Stock · Tirupati</div></div>' +
+  return '<div class="pr-head"><h2>Sri Balaji Traders &amp; A.P. Traders</h2><div class="pr-sub">Wholesale Perfume &amp; General Stock · Tirupati</div></div>' +
     '<div class="pr-title">' + esc(type) + '</div>' +
     '<div class="pr-meta"><span><b>Customer:</b> ' + esc(customer) + '</span><span><b>Date:</b> ' + esc(billDateInp.value || todayStr()) + '</span></div>' +
     '<table class="pr-table"><thead><tr><th>#</th><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>' +
@@ -823,8 +825,86 @@ billPrintBtn.addEventListener('click', () => {
     (discount > 0 ? '<tr><td class="lbl">Discount</td><td class="val">- ' + money(discount) + '</td></tr>' : '') +
     '<tr class="grand"><td class="lbl">Grand Total</td><td class="val">' + money(grand) + '</td></tr></table>' +
     '<div class="pr-foot"><span>Customer Signature</span><span>For Sri Balaji Traders &amp; A.P. Traders</span></div>';
+}
 
-  window.print();
+function buildBillDocHTML(title) {
+  const bodyHtml = buildBillBodyHtml();
+  return '<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8">' +
+    '<title>' + esc(title) + '</title>' +
+    '<style>' +
+    'body{font-family:Arial,"Noto Sans Devanagari",sans-serif;color:#000;padding:18px;margin:0;}' +
+    '.pr-head{text-align:center;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:14px;}' +
+    '.pr-head h2{margin:0 0 3px;font-size:19px;}' +
+    '.pr-head .pr-sub{font-size:12px;color:#333;}' +
+    '.pr-title{text-align:center;font-size:15px;font-weight:700;margin:8px 0 14px;text-decoration:underline;}' +
+    '.pr-meta{display:flex;justify-content:space-between;font-size:13px;margin-bottom:12px;}' +
+    '.pr-table{width:100%;border-collapse:collapse;font-size:13px;}' +
+    '.pr-table th,.pr-table td{border:1px solid #000;padding:6px 8px;}' +
+    '.pr-table th{background:#eee;text-align:left;}' +
+    '.pr-table td.num,.pr-table th.num{text-align:right;}' +
+    '.pr-totals{width:100%;margin-top:2px;border-collapse:collapse;font-size:13px;}' +
+    '.pr-totals td{padding:5px 8px;border:none;}' +
+    '.pr-totals td.lbl{text-align:right;color:#333;}' +
+    '.pr-totals td.val{text-align:right;width:120px;font-weight:700;}' +
+    '.pr-totals tr.grand td{font-size:15px;font-weight:800;border-top:2px solid #000;}' +
+    '.pr-foot{margin-top:30px;display:flex;justify-content:space-between;font-size:12px;}' +
+    '@media print{ @page{margin:12mm;} }' +
+    '</style></head><body>' + bodyHtml +
+    '<script>window.onload=function(){window.focus();window.print();};<\/script>' +
+    '</body></html>';
+}
+
+billPrintBtn.addEventListener('click', () => {
+  if (!billItems.length) {
+    showToast('Pehle kam se kam ek item bill me add karein', 'err');
+    return;
+  }
+  const win = window.open('', '_blank');
+  if (!win) {
+    showToast('Popup block ho gaya — is site ke liye popups allow karein', 'err');
+    return;
+  }
+  win.document.open();
+  win.document.write(buildBillDocHTML(billTypeSel.value + ' - ' + (billCustomerInp.value.trim() || 'Customer')));
+  win.document.close();
+});
+
+billPdfBtn.addEventListener('click', async () => {
+  if (!billItems.length) {
+    showToast('Pehle kam se kam ek item bill me add karein', 'err');
+    return;
+  }
+  if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') {
+    showToast('PDF library abhi load ho rahi hai — 2-3 second rukkar dobara try karein', 'err');
+    return;
+  }
+  billPdfBtn.disabled = true;
+  const originalText = billPdfBtn.textContent;
+  billPdfBtn.textContent = '⏳ Banaya ja raha hai…';
+  try {
+    const renderArea = document.getElementById('pdfRenderArea');
+    renderArea.innerHTML = buildBillBodyHtml();
+    // allow the browser a moment to lay out the injected content before snapshotting
+    await new Promise(r => setTimeout(r, 60));
+    const canvas = await html2canvas(renderArea, { scale: 2, backgroundColor: '#ffffff' });
+    const imgData = canvas.toDataURL('image/png');
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const imgWidthMm = pageWidth - 20;
+    const imgHeightMm = (canvas.height * imgWidthMm) / canvas.width;
+    pdf.addImage(imgData, 'PNG', 10, 10, imgWidthMm, imgHeightMm);
+    const customer = billCustomerInp.value.trim() || 'Customer';
+    const filename = sanitizeForFilename(customer) + '_' + todayStr() + '.pdf';
+    pdf.save(filename);
+    showToast('PDF "<b>' + esc(filename) + '</b>" Downloads me save ho gayi', 'ok');
+  } catch (err) {
+    console.error(err);
+    showToast('PDF banane me error aaya, dobara try karein', 'err');
+  } finally {
+    billPdfBtn.disabled = false;
+    billPdfBtn.textContent = originalText;
+  }
 });
 
 loadData(true);
