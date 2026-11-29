@@ -154,10 +154,10 @@
     overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px;
     border: 1px solid var(--line); background: #fff;
   }
-  table { width: 100%; min-width: 1120px; border-collapse: collapse; font-size: 12.5px; background: #fff; table-layout: fixed; }
+  table { width: 100%; min-width: 1210px; border-collapse: collapse; font-size: 12.5px; background: #fff; table-layout: fixed; }
   col.c-seq { width: 40px; } col.c-vendor { width: 110px; } col.c-hi { width: 120px; } col.c-en { width: 175px; }
   col.c-rate { width: 70px; } col.c-unit { width: 60px; } col.c-amount { width: 80px; }
-  col.c-qty { width: 50px; } col.c-selling { width: 75px; }
+  col.c-qty { width: 50px; } col.c-selling { width: 80px; } col.c-retail { width: 80px; }
   col.c-note { width: 135px; } col.c-verify { width: 70px; } col.c-actions { width: 150px; }
   thead th {
     background: var(--head-bg); color: var(--head-ink); text-align: left;
@@ -223,7 +223,7 @@
 
   @media (max-width: 760px) {
     header h1 { font-size: 14.5px; }
-    table { min-width: 1035px; font-size: 11px; }
+    table { min-width: 1120px; font-size: 11px; }
     .btn { padding: 6px 7px; font-size: 10.5px; }
     .toast { font-size: 12.5px; }
   }
@@ -289,7 +289,8 @@
       <div><label>Rate</label><input id="add_rate" inputmode="decimal"></div>
       <div><label>Unit</label><input id="add_unit" placeholder="Kg / PKT / Box"></div>
       <div><label>Amount</label><input id="add_amount" inputmode="decimal"></div>
-      <div><label>Selling Rate</label><input id="add_selling" inputmode="decimal"></div>
+      <div><label>Wholesale Price</label><input id="add_selling" inputmode="decimal"></div>
+      <div><label>Retail Price</label><input id="add_retail" inputmode="decimal"></div>
       <div><label>Note</label><input id="add_note"></div>
     </div>
     <div class="add-actions">
@@ -312,7 +313,8 @@ const API_URL = "https://script.google.com/macros/s/AKfycbxc19MtnIOcHvsXV8mib9z2
 // =====================
 
 const COLS = ['vendor','item_hi','item_en','rate','unit','amount','qty','weight','selling','note','verify'];
-const LABELS = { item_hi:'Hindi', item_en:'English', rate:'Rate', unit:'Unit', amount:'Amount', weight:'Weight/Qty', selling:'Selling Rate', note:'Note' };
+const LABELS = { item_hi:'Hindi', item_en:'English', rate:'Rate', unit:'Unit', amount:'Amount', weight:'Weight/Qty', selling:'Wholesale Price', retail:'Retail Price', note:'Note' };
+const RETAIL_COL = 13; // column M — synced separately from COLS (A:K) so S.No. (col L) sync stays untouched
 const DATA_START_ROW = 4;
 let allRows = [];
 let footerLines = [];
@@ -358,7 +360,7 @@ async function loadData(showSpinner) {
     footerLines = values.slice(-2).map(r => r[0]).filter(Boolean);
     const dataRows = values.slice(3, values.length - 2);
     allRows = dataRows.map((r, idx) => {
-      const obj = { row: DATA_START_ROW + idx, seq: r[11] !== undefined && r[11] !== '' ? r[11] : (idx + 1) };
+      const obj = { row: DATA_START_ROW + idx, seq: r[11] !== undefined && r[11] !== '' ? r[11] : (idx + 1), retail: r[12] !== undefined ? r[12] : '' };
       COLS.forEach((c, i) => obj[c] = r[i] !== undefined ? r[i] : '');
       return obj;
     });
@@ -391,6 +393,9 @@ function render(filterText) {
     if (!f) return true;
     return (r.vendor + ' ' + r.item_hi + ' ' + r.item_en + ' ' + r.note).toLowerCase().includes(f);
   });
+  // Not-yet-verified items first, already-verified ("No") items after — keeps
+  // the things that still need attention at the top of the list.
+  filtered.sort((a, b) => (verifyState(a.verify) === 'verified' ? 1 : 0) - (verifyState(b.verify) === 'verified' ? 1 : 0));
   document.getElementById('statsLine').textContent = filtered.length + ' / ' + allRows.length + ' items';
 
   if (filtered.length === 0) {
@@ -400,11 +405,11 @@ function render(filterText) {
 
   let out = '<div class="table-scroll"><table>' +
     '<colgroup><col class="c-seq"><col class="c-vendor"><col class="c-hi"><col class="c-en"><col class="c-rate"><col class="c-unit">' +
-    '<col class="c-amount"><col class="c-qty"><col class="c-selling"><col class="c-note">' +
+    '<col class="c-amount"><col class="c-qty"><col class="c-selling"><col class="c-retail"><col class="c-note">' +
     '<col class="c-verify"><col class="c-actions"></colgroup>' +
     '<thead><tr>' +
     '<th>#</th><th>Vendor</th><th>Hindi</th><th>English</th><th>Rate</th><th>Unit</th>' +
-    '<th>Amount</th><th>Qty</th><th>Selling</th><th>Note</th><th>Verify</th><th>Actions</th>' +
+    '<th>Amount</th><th>Qty</th><th>Wholesale</th><th>Retail</th><th>Note</th><th>Verify</th><th>Actions</th>' +
     '</tr></thead><tbody>';
 
   for (const r of filtered) {
@@ -421,7 +426,8 @@ function render(filterText) {
       '<td data-label="Unit"><input class="cell" data-field="unit" value="' + esc(r.unit) + '"></td>' +
       '<td data-label="Amount"><input class="cell num" data-field="amount" value="' + esc(r.amount) + '"></td>' +
       '<td class="num" data-label="Qty">' + esc(r.qty || computeQty(r.rate, r.amount)) + '</td>' +
-      '<td data-label="Selling"><input class="cell num" data-field="selling" value="' + esc(r.selling) + '"></td>' +
+      '<td data-label="Wholesale"><input class="cell num" data-field="selling" value="' + esc(r.selling) + '"></td>' +
+      '<td data-label="Retail"><input class="cell num" data-field="retail" value="' + esc(r.retail) + '"></td>' +
       '<td data-label="Note"><input class="cell" data-field="note" value="' + esc(r.note) + '"></td>' +
       '<td data-label="Verify"><span class="badge ' + badgeClass + '" data-badge>' + badgeText + '</span></td>' +
       '<td data-label="Actions"><div class="actions-cell">' +
@@ -455,14 +461,14 @@ function buildValuesFromRow(tr, localRow) {
   return values;
 }
 
-async function pushRow(rowNum, values, statusEl, btn) {
+async function pushRow(rowNum, values, statusEl, btn, retailVal) {
   btn.disabled = true;
   if (statusEl) { statusEl.textContent = 'Saving…'; statusEl.className = 'row-status'; }
   try {
     const res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'update', row: rowNum, values: values })
+      body: JSON.stringify({ action: 'update', row: rowNum, values: values, retail: (retailVal !== undefined ? retailVal : '') })
     });
     const data = await res.json();
     if (data.status !== 'ok') throw new Error(data.message || 'unknown error');
@@ -491,13 +497,19 @@ async function onSaveRow(e) {
       changedFields.push({ field: c, value: input.value });
     }
   });
+  const retailInput = tr.querySelector('[data-field="retail"]');
+  const retailVal = retailInput ? retailInput.value : (localRow.retail || '');
+  if (retailInput && retailVal !== (localRow.retail || '')) {
+    changedFields.push({ field: 'retail', value: retailVal });
+  }
 
   const values = buildValuesFromRow(tr, localRow);
   values[10] = localRow.verify || '';
-  const ok = await pushRow(rowNum, values, statusEl, btn);
+  const ok = await pushRow(rowNum, values, statusEl, btn, retailVal);
   if (ok) {
     COLS.forEach((c, i) => { if (c !== 'qty') localRow[c] = values[i]; });
     localRow.qty = values[6];
+    localRow.retail = retailVal;
     tr.querySelectorAll('input.cell').forEach(inp => inp.classList.remove('changed'));
     statusEl.textContent = 'Saved ✓';
     statusEl.className = 'row-status ok';
@@ -522,10 +534,13 @@ async function onVerifyRow(e) {
 
   const values = buildValuesFromRow(tr, localRow);
   values[10] = 'No';
-  const ok = await pushRow(rowNum, values, statusEl, btn);
+  const retailInput = tr.querySelector('[data-field="retail"]');
+  const retailVal = retailInput ? retailInput.value : (localRow.retail || '');
+  const ok = await pushRow(rowNum, values, statusEl, btn, retailVal);
   if (ok) {
     COLS.forEach((c, i) => { if (c !== 'qty') localRow[c] = values[i]; });
     localRow.qty = values[6];
+    localRow.retail = retailVal;
     localRow.verify = 'No';
     tr.classList.remove('unsure');
     const badge = tr.querySelector('[data-badge]');
@@ -552,7 +567,7 @@ const addSubmitBtn = document.getElementById('addSubmitBtn');
 const addStatus = document.getElementById('addStatus');
 
 function clearAddForm() {
-  ['add_vendor','add_item_hi','add_item_en','add_rate','add_unit','add_amount','add_selling','add_note']
+  ['add_vendor','add_item_hi','add_item_en','add_rate','add_unit','add_amount','add_selling','add_retail','add_note']
     .forEach(id => document.getElementById(id).value = '');
   addStatus.textContent = '';
   addStatus.className = 'add-status';
@@ -579,6 +594,7 @@ addSubmitBtn.addEventListener('click', async () => {
   const unit = document.getElementById('add_unit').value.trim();
   const amount = document.getElementById('add_amount').value.trim();
   const selling = document.getElementById('add_selling').value.trim();
+  const retail = document.getElementById('add_retail').value.trim();
   const note = document.getElementById('add_note').value.trim();
 
   if (!item_hi && !item_en) {
@@ -597,7 +613,7 @@ addSubmitBtn.addEventListener('click', async () => {
     const res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'append', values: values })
+      body: JSON.stringify({ action: 'append', values: values, retail: retail })
     });
     const data = await res.json();
     if (data.status !== 'ok') throw new Error(data.message || 'unknown error');
@@ -676,7 +692,7 @@ function pickBillSuggestion(r) {
   billSelectedItem = r;
   billPicked.innerHTML = '<b>' + esc(r.item_hi || r.item_en) + '</b>' +
     '<div class="s-sub">Buy: ' + (r.rate ? '₹' + esc(r.rate) : '—') +
-    ' &nbsp;|&nbsp; Sell: ' + (r.selling ? '₹' + esc(r.selling) : '—') + '</div>';
+    ' &nbsp;|&nbsp; Wholesale: ' + (r.selling ? '₹' + esc(r.selling) : '—') + '</div>';
   billPicked.classList.remove('empty');
   const sellMax = parseMaxPrice(r.selling);
   const rateMax = parseMaxPrice(r.rate);
@@ -726,7 +742,7 @@ billSearch.addEventListener('input', () => {
       '<div class="s-sub">' + esc(r.vendor || '') + '</div>' +
       '<div class="s-sub">' + esc(r.unit || '') +
         (r.rate ? ' · Buy ₹' + esc(r.rate) : ' · Buy —') +
-        (r.selling ? ' · Sell ₹' + esc(r.selling) : ' · Sell —') +
+        (r.selling ? ' · WS ₹' + esc(r.selling) : ' · WS —') +
       '</div>' +
     '</div>'
   ).join('');
