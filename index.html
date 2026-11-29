@@ -96,6 +96,8 @@
     padding: 8px 9px; border-radius: 8px; font-family: inherit; color: var(--ink);
   }
   .bill-head-grid input:focus, .bill-head-grid select:focus { border-color: #8a5a2c; background: #fff; outline: none; }
+  .bill-customer-field label { font-size: 12px; color: #6e4722; }
+  .bill-customer-field input { font-size: 16px; font-weight: 700; padding: 10px 11px; border-color: #c99a5b; }
   .bill-search-wrap { position: relative; margin-bottom: 10px; }
   .bill-search-wrap input {
     width: 100%; border: 1.5px solid var(--line); background: var(--field-bg); font-size: 13.5px;
@@ -134,11 +136,9 @@
   .bill-empty-hint { font-size: 12.5px; color: var(--muted); padding: 10px 0; text-align: center; }
 
   #pdfRenderArea { font-family: Arial, "Noto Sans Devanagari", sans-serif; color: #000; padding: 18px; }
-  #pdfRenderArea .pr-head { text-align: center; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 14px; }
-  #pdfRenderArea .pr-head h2 { margin: 0 0 3px; font-size: 19px; }
-  #pdfRenderArea .pr-head .pr-sub { font-size: 12px; color: #333; }
-  #pdfRenderArea .pr-title { text-align: center; font-size: 15px; font-weight: 700; margin: 8px 0 14px; text-decoration: underline; }
-  #pdfRenderArea .pr-meta { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 12px; }
+  #pdfRenderArea .pr-title { text-align: center; font-size: 22px; font-weight: 800; margin: 0 0 16px; text-decoration: underline; border-bottom: 2px solid #000; padding-bottom: 10px; }
+  #pdfRenderArea .pr-meta { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; margin-bottom: 14px; }
+  #pdfRenderArea .pr-meta .pr-customer { font-size: 19px; font-weight: 800; }
   #pdfRenderArea .pr-table { width: 100%; border-collapse: collapse; font-size: 13px; }
   #pdfRenderArea .pr-table th, #pdfRenderArea .pr-table td { border: 1px solid #000; padding: 6px 8px; }
   #pdfRenderArea .pr-table th { background: #eee; text-align: left; }
@@ -148,14 +148,14 @@
   #pdfRenderArea .pr-totals td.lbl { text-align: right; color: #333; }
   #pdfRenderArea .pr-totals td.val { text-align: right; width: 120px; font-weight: 700; }
   #pdfRenderArea .pr-totals tr.grand td { font-size: 15px; font-weight: 800; border-top: 2px solid #000; }
-  #pdfRenderArea .pr-foot { margin-top: 30px; display: flex; justify-content: space-between; font-size: 12px; }
+  #pdfRenderArea .pr-foot { margin-top: 30px; text-align: center; font-size: 12px; }
 
   .table-scroll {
     overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px;
     border: 1px solid var(--line); background: #fff;
   }
-  table { width: 100%; min-width: 1055px; border-collapse: collapse; font-size: 12.5px; background: #fff; table-layout: fixed; }
-  col.c-seq { width: 40px; } col.c-vendor { width: 110px; } col.c-hi { width: 120px; } col.c-en { width: 110px; }
+  table { width: 100%; min-width: 1120px; border-collapse: collapse; font-size: 12.5px; background: #fff; table-layout: fixed; }
+  col.c-seq { width: 40px; } col.c-vendor { width: 110px; } col.c-hi { width: 120px; } col.c-en { width: 175px; }
   col.c-rate { width: 70px; } col.c-unit { width: 60px; } col.c-amount { width: 80px; }
   col.c-qty { width: 50px; } col.c-selling { width: 75px; }
   col.c-note { width: 135px; } col.c-verify { width: 70px; } col.c-actions { width: 150px; }
@@ -223,7 +223,7 @@
 
   @media (max-width: 760px) {
     header h1 { font-size: 14.5px; }
-    table { min-width: 970px; font-size: 11px; }
+    table { min-width: 1035px; font-size: 11px; }
     .btn { padding: 6px 7px; font-size: 10.5px; }
     .toast { font-size: 12.5px; }
   }
@@ -248,14 +248,7 @@
   <div class="bill-panel" id="billPanel">
     <h3>नया Bill बनाएं</h3>
     <div class="bill-head-grid">
-      <div><label>Type</label>
-        <select id="bill_type">
-          <option value="Quotation">Quotation</option>
-          <option value="Kaccha Bill">Kaccha Bill</option>
-          <option value="Challan">Challan</option>
-        </select>
-      </div>
-      <div><label>Customer Name</label><input id="bill_customer" placeholder="Customer ka naam"></div>
+      <div class="bill-customer-field"><label>Customer Name</label><input id="bill_customer" placeholder="Customer ka naam"></div>
       <div><label>Date</label><input id="bill_date" readonly></div>
     </div>
 
@@ -637,7 +630,6 @@ const billDiscountInp = document.getElementById('bill_discount');
 const billGrandTotalEl = document.getElementById('billGrandTotal');
 const billPrintBtn = document.getElementById('billPrintBtn');
 const billClearBtn = document.getElementById('billClearBtn');
-const billTypeSel = document.getElementById('bill_type');
 const billCustomerInp = document.getElementById('bill_customer');
 const billDateInp = document.getElementById('bill_date');
 
@@ -659,6 +651,8 @@ function openBillPanel() {
   billPanel.classList.add('open');
   billToggleBtn.textContent = '✕ Close';
   billDateInp.value = todayStr();
+  // Jump straight into item search — saves a click every time a bill is started
+  setTimeout(() => billSearch.focus(), 0);
 }
 
 billToggleBtn.addEventListener('click', () => {
@@ -668,12 +662,58 @@ billToggleBtn.addEventListener('click', () => {
   if (addPanel.classList.contains('open')) { addPanel.classList.remove('open'); addToggleBtn.textContent = '+ Add Item'; }
 });
 
+let billSuggestMatches = [];
+let billSuggestActive = -1;
+
+function parseMaxPrice(str) {
+  if (str === undefined || str === null || str === '') return 0;
+  const nums = String(str).match(/[\d.]+/g);
+  if (!nums || !nums.length) return 0;
+  return Math.max.apply(null, nums.map(parseFloat));
+}
+
+function pickBillSuggestion(r) {
+  billSelectedItem = r;
+  billPicked.innerHTML = '<b>' + esc(r.item_hi || r.item_en) + '</b>' +
+    '<div class="s-sub">Buy: ' + (r.rate ? '₹' + esc(r.rate) : '—') +
+    ' &nbsp;|&nbsp; Sell: ' + (r.selling ? '₹' + esc(r.selling) : '—') + '</div>';
+  billPicked.classList.remove('empty');
+  const sellMax = parseMaxPrice(r.selling);
+  const rateMax = parseMaxPrice(r.rate);
+  billRateInp.value = sellMax || rateMax || '';
+  billQtyInp.value = '1';
+  billSuggest.classList.remove('open');
+  billSearch.value = '';
+  billAddBtn.disabled = false;
+  billQtyInp.focus();
+  billQtyInp.select();
+}
+
+function renderBillSuggestHighlight() {
+  billSuggest.querySelectorAll('.bill-suggest-item[data-idx]').forEach(el => {
+    el.classList.toggle('active', parseInt(el.getAttribute('data-idx'), 10) === billSuggestActive);
+  });
+}
+
+function matchScore(r, f) {
+  const hi = (r.item_hi || '').toLowerCase();
+  const en = (r.item_en || '').toLowerCase();
+  if (hi === f || en === f) return 0;                 // exact match
+  if (hi.startsWith(f) || en.startsWith(f)) return 1;  // starts with search text
+  const words = (hi + ' ' + en).split(/\s+/);
+  if (words.some(w => w.startsWith(f))) return 2;      // a word starts with it
+  return 3;                                            // only a substring match somewhere
+}
+
 billSearch.addEventListener('input', () => {
   const f = billSearch.value.trim().toLowerCase();
-  if (!f) { billSuggest.classList.remove('open'); billSuggest.innerHTML = ''; return; }
-  const matches = allRows.filter(r =>
-    (r.item_hi + ' ' + r.item_en).toLowerCase().includes(f)
-  ).slice(0, 8);
+  billSuggestActive = -1;
+  if (!f) { billSuggest.classList.remove('open'); billSuggest.innerHTML = ''; billSuggestMatches = []; return; }
+  const matches = allRows
+    .filter(r => (r.item_hi + ' ' + r.item_en + ' ' + r.vendor).toLowerCase().includes(f))
+    .sort((a, b) => matchScore(a, f) - matchScore(b, f))
+    .slice(0, 10);
+  billSuggestMatches = matches;
   if (!matches.length) {
     billSuggest.innerHTML = '<div class="bill-suggest-item">कोई match नहीं मिला</div>';
     billSuggest.classList.add('open');
@@ -681,8 +721,9 @@ billSearch.addEventListener('input', () => {
   }
   billSuggest.innerHTML = matches.map((r, i) =>
     '<div class="bill-suggest-item" data-idx="' + i + '">' +
-      esc(r.item_hi || r.item_en) +
+      '<b>' + esc(r.item_hi || r.item_en) + '</b>' +
       (r.item_hi && r.item_en ? ' <span class="s-sub">(' + esc(r.item_en) + ')</span>' : '') +
+      '<div class="s-sub">' + esc(r.vendor || '') + '</div>' +
       '<div class="s-sub">' + esc(r.unit || '') +
         (r.rate ? ' · Buy ₹' + esc(r.rate) : ' · Buy —') +
         (r.selling ? ' · Sell ₹' + esc(r.selling) : ' · Sell —') +
@@ -693,23 +734,38 @@ billSearch.addEventListener('input', () => {
   billSuggest.querySelectorAll('.bill-suggest-item[data-idx]').forEach(el => {
     el.addEventListener('mousedown', (ev) => {
       ev.preventDefault();
-      const r = matches[parseInt(el.getAttribute('data-idx'), 10)];
-      billSelectedItem = r;
-      billPicked.innerHTML = '<b>' + esc(r.item_hi || r.item_en) + '</b>' +
-        '<div class="s-sub">Buy: ' + (r.rate ? '₹' + esc(r.rate) : '—') +
-        ' &nbsp;|&nbsp; Sell: ' + (r.selling ? '₹' + esc(r.selling) : '—') + '</div>';
-      billPicked.classList.remove('empty');
-      billRateInp.value = r.selling || r.rate || '';
-      billQtyInp.value = '1';
-      billSuggest.classList.remove('open');
-      billSearch.value = '';
-      billAddBtn.disabled = false;
-      billQtyInp.focus();
+      pickBillSuggestion(matches[parseInt(el.getAttribute('data-idx'), 10)]);
     });
   });
 });
 
+billSearch.addEventListener('keydown', (ev) => {
+  if (!billSuggest.classList.contains('open') || !billSuggestMatches.length) return;
+  if (ev.key === 'ArrowDown') {
+    ev.preventDefault();
+    billSuggestActive = Math.min(billSuggestMatches.length - 1, billSuggestActive + 1);
+    renderBillSuggestHighlight();
+  } else if (ev.key === 'ArrowUp') {
+    ev.preventDefault();
+    billSuggestActive = Math.max(0, billSuggestActive - 1);
+    renderBillSuggestHighlight();
+  } else if (ev.key === 'Enter') {
+    ev.preventDefault();
+    const idx = billSuggestActive >= 0 ? billSuggestActive : 0;
+    if (billSuggestMatches[idx]) pickBillSuggestion(billSuggestMatches[idx]);
+  } else if (ev.key === 'Escape') {
+    billSuggest.classList.remove('open');
+  }
+});
+
 billSearch.addEventListener('blur', () => setTimeout(() => billSuggest.classList.remove('open'), 150));
+
+billQtyInp.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter') { ev.preventDefault(); billRateInp.focus(); billRateInp.select(); }
+});
+billRateInp.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter') { ev.preventDefault(); if (!billAddBtn.disabled) billAddBtn.click(); }
+});
 
 billAddBtn.addEventListener('click', () => {
   if (!billSelectedItem) return;
@@ -728,6 +784,7 @@ billAddBtn.addEventListener('click', () => {
   billRateInp.value = '';
   billAddBtn.disabled = true;
   renderBillTable();
+  billSearch.focus();
 });
 
 function renderBillTable() {
@@ -747,18 +804,41 @@ function renderBillTable() {
       '<td>' + esc(it.unit || '') + '</td>' +
       '<td><input class="b-qty num" data-i="' + i + '" value="' + it.qty + '"></td>' +
       '<td><input class="b-rate num" data-i="' + i + '" value="' + it.rate + '"></td>' +
-      '<td class="num">' + money(amt) + '</td>' +
+      '<td class="num b-amt" data-i="' + i + '">' + money(amt) + '</td>' +
       '<td><button class="btn-rm" data-i="' + i + '">✕</button></td>' +
       '</tr>';
   });
   out += '</tbody></table>';
   billTableHost.innerHTML = out;
+
+  function updateRowAmount(i) {
+    const amtCell = billTableHost.querySelector('.b-amt[data-i="' + i + '"]');
+    if (amtCell) amtCell.textContent = money((billItems[i].qty * billItems[i].rate) || 0);
+  }
+
   billTableHost.querySelectorAll('.b-qty, .b-rate').forEach(inp => {
+    // Update the data model + just this row's amount + totals on every keystroke,
+    // WITHOUT rebuilding the table — rebuilding here would destroy the focused
+    // input and force the user back to the mouse after every character typed.
     inp.addEventListener('input', () => {
       const i = parseInt(inp.getAttribute('data-i'), 10);
       const val = parseFloat(inp.value) || 0;
       if (inp.classList.contains('b-qty')) billItems[i].qty = val; else billItems[i].rate = val;
-      renderBillTable();
+      updateRowAmount(i);
+      recalcBillTotals();
+    });
+    inp.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      const i = parseInt(inp.getAttribute('data-i'), 10);
+      if (inp.classList.contains('b-qty')) {
+        const rateInp = billTableHost.querySelector('.b-rate[data-i="' + i + '"]');
+        if (rateInp) { rateInp.focus(); rateInp.select(); }
+      } else {
+        const nextQtyInp = billTableHost.querySelector('.b-qty[data-i="' + (i + 1) + '"]');
+        if (nextQtyInp) { nextQtyInp.focus(); nextQtyInp.select(); }
+        else { billSearch.focus(); }
+      }
     });
   });
   billTableHost.querySelectorAll('.btn-rm').forEach(btn => {
@@ -800,7 +880,6 @@ function sanitizeForFilename(s) {
 
 function buildBillBodyHtml() {
   const customer = billCustomerInp.value.trim() || '—';
-  const type = billTypeSel.value;
   const subtotal = billItems.reduce((s, it) => s + (it.qty * it.rate || 0), 0);
   const discount = parseFloat(billDiscountInp.value) || 0;
   const grand = Math.max(0, subtotal - discount);
@@ -816,15 +895,14 @@ function buildBillBodyHtml() {
       '</tr>';
   });
 
-  return '<div class="pr-head"><h2>Sri Balaji Traders &amp; A.P. Traders</h2><div class="pr-sub">Wholesale Perfume &amp; General Stock · Tirupati</div></div>' +
-    '<div class="pr-title">' + esc(type) + '</div>' +
-    '<div class="pr-meta"><span><b>Customer:</b> ' + esc(customer) + '</span><span><b>Date:</b> ' + esc(billDateInp.value || todayStr()) + '</span></div>' +
+  return '<div class="pr-title">Cash Memo</div>' +
+    '<div class="pr-meta"><span class="pr-customer"><b>Customer:</b> ' + esc(customer) + '</span><span><b>Date:</b> ' + esc(billDateInp.value || todayStr()) + '</span></div>' +
     '<table class="pr-table"><thead><tr><th>#</th><th>Item</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead><tbody>' +
     rows + '</tbody></table>' +
     '<table class="pr-totals"><tr><td class="lbl">Subtotal</td><td class="val">' + money(subtotal) + '</td></tr>' +
     (discount > 0 ? '<tr><td class="lbl">Discount</td><td class="val">- ' + money(discount) + '</td></tr>' : '') +
     '<tr class="grand"><td class="lbl">Grand Total</td><td class="val">' + money(grand) + '</td></tr></table>' +
-    '<div class="pr-foot"><span>Customer Signature</span><span>For Sri Balaji Traders &amp; A.P. Traders</span></div>';
+    '<div class="pr-foot"><span>Authorized Signature</span></div>';
 }
 
 function buildBillDocHTML(title) {
@@ -833,11 +911,9 @@ function buildBillDocHTML(title) {
     '<title>' + esc(title) + '</title>' +
     '<style>' +
     'body{font-family:Arial,"Noto Sans Devanagari",sans-serif;color:#000;padding:18px;margin:0;}' +
-    '.pr-head{text-align:center;border-bottom:2px solid #000;padding-bottom:10px;margin-bottom:14px;}' +
-    '.pr-head h2{margin:0 0 3px;font-size:19px;}' +
-    '.pr-head .pr-sub{font-size:12px;color:#333;}' +
-    '.pr-title{text-align:center;font-size:15px;font-weight:700;margin:8px 0 14px;text-decoration:underline;}' +
-    '.pr-meta{display:flex;justify-content:space-between;font-size:13px;margin-bottom:12px;}' +
+    '.pr-title{text-align:center;font-size:22px;font-weight:800;margin:0 0 16px;text-decoration:underline;border-bottom:2px solid #000;padding-bottom:10px;}' +
+    '.pr-meta{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;margin-bottom:14px;}' +
+    '.pr-meta .pr-customer{font-size:19px;font-weight:800;}' +
     '.pr-table{width:100%;border-collapse:collapse;font-size:13px;}' +
     '.pr-table th,.pr-table td{border:1px solid #000;padding:6px 8px;}' +
     '.pr-table th{background:#eee;text-align:left;}' +
@@ -847,7 +923,7 @@ function buildBillDocHTML(title) {
     '.pr-totals td.lbl{text-align:right;color:#333;}' +
     '.pr-totals td.val{text-align:right;width:120px;font-weight:700;}' +
     '.pr-totals tr.grand td{font-size:15px;font-weight:800;border-top:2px solid #000;}' +
-    '.pr-foot{margin-top:30px;display:flex;justify-content:space-between;font-size:12px;}' +
+    '.pr-foot{margin-top:30px;text-align:center;font-size:12px;}' +
     '@media print{ @page{margin:12mm;} }' +
     '</style></head><body>' + bodyHtml +
     '<script>window.onload=function(){window.focus();window.print();};<\/script>' +
@@ -865,7 +941,7 @@ billPrintBtn.addEventListener('click', () => {
     return;
   }
   win.document.open();
-  win.document.write(buildBillDocHTML(billTypeSel.value + ' - ' + (billCustomerInp.value.trim() || 'Customer')));
+  win.document.write(buildBillDocHTML('Cash Memo - ' + (billCustomerInp.value.trim() || 'Customer')));
   win.document.close();
 });
 
