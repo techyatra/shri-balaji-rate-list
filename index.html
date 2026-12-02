@@ -74,6 +74,8 @@
   .view-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
   .view { display: none; }
   .view.active { display: block; }
+  .wrap.sale-mode .view-tabs,
+  .wrap.sale-mode .view { display: none; }
 
   .panel-card { background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
   .panel-card h3 { margin: 0 0 10px; font-size: 14px; color: var(--accent-dark); }
@@ -797,6 +799,7 @@ function closeOtherPanels(except) {
   const saleToggleBtnEl = document.getElementById('saleToggleBtn');
   if (except !== 'sale' && salePanelEl && salePanelEl.classList.contains('open')) {
     salePanelEl.classList.remove('open'); saleToggleBtnEl.classList.remove('open');
+    document.querySelector('.wrap').classList.remove('sale-mode');
   }
 }
 
@@ -806,6 +809,7 @@ document.getElementById('saleToggleBtn').addEventListener('click', () => {
   const opening = !salePanelEl.classList.contains('open');
   salePanelEl.classList.toggle('open');
   saleToggleBtnEl.classList.toggle('open', opening);
+  document.querySelector('.wrap').classList.toggle('sale-mode', opening);
   if (opening) salePanelEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
   closeOtherPanels('sale');
   if (opening) loadSales();
