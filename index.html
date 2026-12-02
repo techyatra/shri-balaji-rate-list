@@ -40,7 +40,10 @@
   }
   .refresh-btn:active { background: var(--accent-soft); }
   .wrap { max-width: 100%; margin: 0 auto; padding: 0 10px; }
-  .search-bar { margin: 10px 0; display: flex; gap: 8px; }
+  .search-bar {
+    margin: 0; padding: 8px 0 10px; display: flex; gap: 8px; background: #f2f5f6;
+    position: sticky; top: var(--tabs-bottom, 112px); z-index: 5;
+  }
   .search-bar input {
     flex: 1; padding: 11px 13px; font-size: 15px; border: 1.5px solid var(--line);
     border-radius: 12px; outline: none; background: #fff;
@@ -53,7 +56,10 @@
   .add-toggle-btn:active { background: var(--accent-dark); }
   .stats { font-size: 12px; color: var(--muted); margin: 2px 2px 8px; }
 
-  .view-tabs { display: flex; gap: 6px; margin: 10px 0; }
+  .view-tabs {
+    display: flex; gap: 6px; margin: 0; padding: 10px 0 6px; background: #f2f5f6;
+    position: sticky; top: var(--header-h, 64px); z-index: 5;
+  }
   .view-tab {
     flex: 1; padding: 9px 6px; font-size: 12px; font-weight: 700; border-radius: 10px;
     border: 1.5px solid var(--line); background: #fff; color: var(--muted); cursor: pointer; text-align: center;
@@ -1073,6 +1079,20 @@ billPdfBtn.addEventListener('click', async () => {
     billPdfBtn.textContent = originalText;
   }
 });
+
+// ====== STICKY OFFSETS (header / tabs can wrap differently per device) ======
+function updateStickyOffsets() {
+  const header = document.querySelector('header');
+  const tabs = document.querySelector('.view-tabs');
+  const headerH = header ? header.offsetHeight : 64;
+  document.documentElement.style.setProperty('--header-h', headerH + 'px');
+  if (tabs) {
+    document.documentElement.style.setProperty('--tabs-bottom', (headerH + tabs.offsetHeight) + 'px');
+  }
+}
+updateStickyOffsets();
+window.addEventListener('resize', updateStickyOffsets);
+window.addEventListener('load', updateStickyOffsets);
 
 // ====== VIEW TABS ======
 document.querySelectorAll('.view-tab').forEach(btn => {
