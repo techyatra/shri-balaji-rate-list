@@ -353,10 +353,20 @@ async function loadData(showSpinner) {
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const data = await res.json();
     const values = data.values || [];
-    footerLines = values.slice(-2).map(r => r[0]).filter(Boolean);
-    const dataRows = values.slice(3, values.length - 2);
-    allRows = dataRows.map((r, idx) => {
-      const obj = { row: DATA_START_ROW + idx, seq: r[11] !== undefined && r[11] !== '' ? r[11] : (idx + 1), retail: r[12] !== undefined ? r[12] : '' };
+    // Identify real item rows by content (has an English name), not by position —
+    // sheet rows added directly in Google Sheets can land anywhere, and the old
+    // "last 2 rows are always the footer" assumption silently dropped genuine
+    // newly-added items whenever that footer convention got disturbed.
+    const rest = values.slice(3).map((r, idx) => ({ r: r, sheetRow: DATA_START_ROW + idx }));
+    const dataEntries = rest.filter(x => (x.r[2] || '').toString().trim() !== '');
+    // Any non-item row that still has text in column A (vendor/notes column) is
+    // treated as an info/footer line, wherever it happens to sit in the sheet.
+    footerLines = rest
+      .filter(x => (x.r[2] || '').toString().trim() === '' && (x.r[0] || '').toString().trim() !== '')
+      .map(x => x.r[0]);
+    allRows = dataEntries.map((entry, idx) => {
+      const r = entry.r;
+      const obj = { row: entry.sheetRow, seq: r[11] !== undefined && r[11] !== '' ? r[11] : (idx + 1), retail: r[12] !== undefined ? r[12] : '' };
       COLS.forEach((c, i) => obj[c] = r[i] !== undefined ? r[i] : '');
       return obj;
     });
