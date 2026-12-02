@@ -292,6 +292,19 @@
     <button class="view-tab active" id="tabRates" data-view="rates">📋 Rate List</button>
     <button class="view-tab" id="tabReq" data-view="requirements">📦 Requirements</button>
   </div>
+  <div class="sale-panel" id="salePanel">
+    <h3>📈 Aaj ki Sale jodein</h3>
+    <div class="add-grid">
+      <div><label>Date</label><input id="sale_date" type="date"></div>
+      <div><label>Total Sale (₹)</label><input id="sale_amount" inputmode="decimal" placeholder="jaise: 4500"></div>
+      <div><label>Note (optional)</label><input id="sale_note" placeholder="jaise: cash+udhaar"></div>
+    </div>
+    <div class="add-actions">
+      <button class="btn-add-submit" id="saleSubmitBtn">➕ Save Sale</button>
+      <span class="add-status" id="saleStatus"></span>
+    </div>
+    <div id="salesTableHost"><div class="loading">Loading…</div></div>
+  </div>
   <div id="view-rates" class="view active">
   <div class="search-bar">
     <input id="searchBox" type="text" placeholder="Item ढूंढें... (Hindi/English/vendor)" autocomplete="off">
@@ -330,19 +343,6 @@
       <button class="btn-bill-print" id="billPdfBtn">⬇️ Save PDF</button>
       <button class="btn-bill-clear" id="billClearBtn">Clear</button>
     </div>
-  </div>
-  <div class="sale-panel" id="salePanel">
-    <h3>📈 Aaj ki Sale jodein</h3>
-    <div class="add-grid">
-      <div><label>Date</label><input id="sale_date" type="date"></div>
-      <div><label>Total Sale (₹)</label><input id="sale_amount" inputmode="decimal" placeholder="jaise: 4500"></div>
-      <div><label>Note (optional)</label><input id="sale_note" placeholder="jaise: cash+udhaar"></div>
-    </div>
-    <div class="add-actions">
-      <button class="btn-add-submit" id="saleSubmitBtn">➕ Save Sale</button>
-      <span class="add-status" id="saleStatus"></span>
-    </div>
-    <div id="salesTableHost"><div class="loading">Loading…</div></div>
   </div>
   <div class="add-panel" id="addPanel">
     <h3>नया item जोड़ें</h3>
@@ -804,7 +804,6 @@ document.getElementById('saleToggleBtn').addEventListener('click', () => {
   const salePanelEl = document.getElementById('salePanel');
   const saleToggleBtnEl = document.getElementById('saleToggleBtn');
   const opening = !salePanelEl.classList.contains('open');
-  if (opening) switchToRatesTab();
   salePanelEl.classList.toggle('open');
   saleToggleBtnEl.classList.toggle('open', opening);
   if (opening) salePanelEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
