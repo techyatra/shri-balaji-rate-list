@@ -21,15 +21,15 @@
   }
   header {
     background: linear-gradient(135deg,#eaf6f2,#eef3fb 55%,#fdf3e9);
-    padding: 14px 12px 12px; border-bottom: 1px solid var(--line);
+    padding: 8px 12px 6px; border-bottom: 1px solid var(--line);
     position: sticky; top: 0; z-index: 6;
   }
-  header h1 { margin: 0 0 3px; font-size: 16.5px; color: var(--accent-dark); line-height: 1.3; }
-  header .sub { color: var(--muted); font-size: 11.5px; margin-bottom: 9px; }
-  .header-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-bottom: 9px; }
+  header h1 { margin: 0 0 1px; font-size: 14.5px; color: var(--accent-dark); line-height: 1.25; }
+  header .sub { color: var(--muted); font-size: 10px; margin-bottom: 5px; }
+  .header-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; margin-bottom: 5px; }
   .header-actions button {
-    flex: 0 0 auto; padding: 8px 13px; font-size: 12.5px; font-weight: 700;
-    border-radius: 10px; border: none; color: #fff; cursor: pointer;
+    flex: 0 0 auto; padding: 6px 10px; font-size: 11.5px; font-weight: 700;
+    border-radius: 9px; border: none; color: #fff; cursor: pointer;
   }
   .add-toggle-btn { background: var(--accent); }
   .add-toggle-btn:active { background: var(--accent-dark); }
@@ -38,16 +38,16 @@
   .sale-toggle-btn { background: #3f7d8c; }
   .sale-toggle-btn:active { background: #2c5964; }
   .header-actions button.open { outline: 2px solid var(--ink); outline-offset: 1px; }
-  .pill-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .sync-pill {
     display: inline-flex; align-items: center; gap: 6px;
-    border-radius: 999px; padding: 5px 12px; font-size: 11.5px; font-weight: 600;
+    border-radius: 999px; padding: 3px 10px; font-size: 10px; font-weight: 600;
   }
   .sync-pill.connecting { background: #eef3fb; color: var(--accent-dark); border: 1px solid #cfe0e6; }
   .sync-pill.online { background: var(--ok-bg); color: var(--ok-ink); border: 1px solid #bfe3c9; }
   .sync-pill.offline { background: var(--err-bg); color: var(--err-ink); border: 1px solid #f2c6c2; }
   .refresh-btn {
-    font-size: 11.5px; padding: 5px 12px; border-radius: 999px; font-weight: 600;
+    font-size: 10px; padding: 3px 10px; border-radius: 999px; font-weight: 600;
     border: 1px solid var(--accent); background: #fff; cursor: pointer; color: var(--accent-dark);
   }
   .refresh-btn:active { background: var(--accent-soft); }
@@ -74,8 +74,8 @@
   .view-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
   .view { display: none; }
   .view.active { display: block; }
-  .wrap.sale-mode .view-tabs,
-  .wrap.sale-mode .view { display: none; }
+  .wrap.panel-mode .view-tabs,
+  .wrap.panel-mode .view { display: none; }
 
   .panel-card { background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
   .panel-card h3 { margin: 0 0 10px; font-size: 14px; color: var(--accent-dark); }
@@ -270,7 +270,7 @@
   }
 
   @media (max-width: 380px) {
-    .header-actions button { padding: 7px 10px; font-size: 11.5px; }
+    .header-actions button { padding: 5px 8px; font-size: 10.5px; }
   }
 
 </style>
@@ -306,10 +306,6 @@
       <span class="add-status" id="saleStatus"></span>
     </div>
     <div id="salesTableHost"><div class="loading">Loading…</div></div>
-  </div>
-  <div id="view-rates" class="view active">
-  <div class="search-bar">
-    <input id="searchBox" type="text" placeholder="Item ढूंढें... (Hindi/English/vendor)" autocomplete="off">
   </div>
   <div class="bill-panel" id="billPanel">
     <h3>नया Bill बनाएं</h3>
@@ -364,6 +360,10 @@
       <button class="btn-add-cancel" id="addCancelBtn">Cancel</button>
       <span class="add-status" id="addStatus"></span>
     </div>
+  </div>
+  <div id="view-rates" class="view active">
+  <div class="search-bar">
+    <input id="searchBox" type="text" placeholder="Item ढूंढें... (Hindi/English/vendor)" autocomplete="off">
   </div>
   <div class="stats" id="statsLine"></div>
   <div id="tableHost"><div class="loading">Loading…</div></div>
@@ -669,7 +669,6 @@ function clearAddForm() {
 
 addToggleBtn.addEventListener('click', () => {
   const opening = !addPanel.classList.contains('open');
-  if (opening) switchToRatesTab();
   addPanel.classList.toggle('open');
   addToggleBtn.classList.toggle('open', addPanel.classList.contains('open'));
   if (opening) {
@@ -677,12 +676,14 @@ addToggleBtn.addEventListener('click', () => {
     document.getElementById('add_item_hi').focus();
   }
   closeOtherPanels('add');
+  updatePanelMode();
 });
 
 addCancelBtn.addEventListener('click', () => {
   addPanel.classList.remove('open');
   addToggleBtn.classList.remove('open');
   clearAddForm();
+  updatePanelMode();
 });
 
 addSubmitBtn.addEventListener('click', async () => {
@@ -720,6 +721,7 @@ addSubmitBtn.addEventListener('click', async () => {
     clearAddForm();
     addPanel.classList.remove('open');
     addToggleBtn.classList.remove('open');
+    updatePanelMode();
     await loadData(true);
   } catch (err) {
     addStatus.textContent = 'Error — dobara try karein';
@@ -762,12 +764,15 @@ function money(n) {
   return '₹' + v.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 }
 
-// Switches to the Rate List tab — the Add Item / Bill / Daily Sale panels
-// all live inside it, so opening one from the header must bring it into view
-// even if the Requirements tab is currently active.
-function switchToRatesTab() {
-  const tabBtn = document.getElementById('tabRates');
-  if (tabBtn && !tabBtn.classList.contains('active')) tabBtn.click();
+// The Add Item / Bill / Daily Sale panels live outside the Rate List and
+// Requirements views, so opening one shows just that panel — no need to
+// switch tabs. updatePanelMode() hides both tab views while any of the
+// three panels is open, and restores whichever was active once all close.
+function updatePanelMode() {
+  const anyOpen = addPanel.classList.contains('open')
+    || billPanel.classList.contains('open')
+    || document.getElementById('salePanel').classList.contains('open');
+  document.querySelector('.wrap').classList.toggle('panel-mode', anyOpen);
 }
 
 function openBillPanel() {
@@ -781,9 +786,10 @@ function openBillPanel() {
 
 billToggleBtn.addEventListener('click', () => {
   const opening = !billPanel.classList.contains('open');
-  if (opening) { switchToRatesTab(); openBillPanel(); }
+  if (opening) { openBillPanel(); }
   else { billPanel.classList.remove('open'); billToggleBtn.classList.remove('open'); }
   closeOtherPanels('bill');
+  updatePanelMode();
 });
 
 // Closes the add-item / bill / daily-sale panels other than the one just opened,
@@ -799,7 +805,6 @@ function closeOtherPanels(except) {
   const saleToggleBtnEl = document.getElementById('saleToggleBtn');
   if (except !== 'sale' && salePanelEl && salePanelEl.classList.contains('open')) {
     salePanelEl.classList.remove('open'); saleToggleBtnEl.classList.remove('open');
-    document.querySelector('.wrap').classList.remove('sale-mode');
   }
 }
 
@@ -809,9 +814,9 @@ document.getElementById('saleToggleBtn').addEventListener('click', () => {
   const opening = !salePanelEl.classList.contains('open');
   salePanelEl.classList.toggle('open');
   saleToggleBtnEl.classList.toggle('open', opening);
-  document.querySelector('.wrap').classList.toggle('sale-mode', opening);
   if (opening) salePanelEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
   closeOtherPanels('sale');
+  updatePanelMode();
   if (opening) loadSales();
 });
 
@@ -1157,7 +1162,7 @@ document.querySelectorAll('.view-tab').forEach(btn => {
     document.querySelectorAll('.view-tab').forEach(b => b.classList.toggle('active', b === btn));
     document.getElementById('view-rates').classList.toggle('active', view === 'rates');
     document.getElementById('view-requirements').classList.toggle('active', view === 'requirements');
-    if (view === 'requirements') { loadRequirements(); closeOtherPanels(''); }
+    if (view === 'requirements') { loadRequirements(); closeOtherPanels(''); updatePanelMode(); }
   });
 });
 
