@@ -53,6 +53,35 @@
   .add-toggle-btn:active { background: var(--accent-dark); }
   .stats { font-size: 12px; color: var(--muted); margin: 2px 2px 8px; }
 
+  .view-tabs { display: flex; gap: 6px; margin: 10px 0; }
+  .view-tab {
+    flex: 1; padding: 9px 6px; font-size: 12px; font-weight: 700; border-radius: 10px;
+    border: 1.5px solid var(--line); background: #fff; color: var(--muted); cursor: pointer; text-align: center;
+  }
+  .view-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  .panel-card { background: #fff; border: 1.5px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .panel-card h3 { margin: 0 0 10px; font-size: 14px; color: var(--accent-dark); }
+
+  .sale-total { font-size: 13.5px; font-weight: 700; color: var(--accent-dark); padding: 2px 2px 10px; }
+  .sale-list { display: flex; flex-direction: column; gap: 8px; }
+  .sale-row { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .sale-date { font-size: 12.5px; color: var(--muted); font-weight: 700; }
+  .sale-amt { font-size: 15px; font-weight: 800; color: var(--ok-ink); }
+  .sale-note { font-size: 11.5px; color: var(--muted); width: 100%; }
+
+  .req-list { display: flex; flex-direction: column; gap: 8px; }
+  .req-row { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .req-row.received { background: var(--ok-bg); border-color: #bfe3c9; }
+  .req-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .req-item { font-size: 14px; font-weight: 700; color: var(--ink); }
+  .req-meta { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+  .req-actions { margin-top: 8px; display: flex; justify-content: flex-end; }
+  .btn-receive { background: var(--ok-strong); color: #fff; border: none; border-radius: 7px; padding: 7px 14px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+  .btn-receive:disabled { opacity: .5; }
+
   .add-panel {
     display: none; background: #fff; border: 1.5px solid var(--accent); border-radius: 12px;
     padding: 14px; margin-bottom: 12px;
@@ -236,6 +265,12 @@
   </div>
 </header>
 <div class="wrap">
+  <div class="view-tabs">
+    <button class="view-tab active" id="tabRates" data-view="rates">📋 Rate List</button>
+    <button class="view-tab" id="tabSales" data-view="sales">📈 Daily Sale</button>
+    <button class="view-tab" id="tabReq" data-view="requirements">📦 Requirements</button>
+  </div>
+  <div id="view-rates" class="view active">
   <div class="search-bar">
     <input id="searchBox" type="text" placeholder="Item ढूंढें... (Hindi/English/vendor)" autocomplete="off">
     <button class="add-toggle-btn" id="addToggleBtn">+ Add Item</button>
@@ -298,6 +333,40 @@
   <div class="stats" id="statsLine"></div>
   <div id="tableHost"><div class="loading">Loading…</div></div>
   <div class="footer-note" id="footerNote"></div>
+  </div>
+
+  <div id="view-sales" class="view">
+    <div class="panel-card">
+      <h3>Aaj ki Sale jodein</h3>
+      <div class="add-grid">
+        <div><label>Date</label><input id="sale_date" type="date"></div>
+        <div><label>Total Sale (₹)</label><input id="sale_amount" inputmode="decimal" placeholder="jaise: 4500"></div>
+        <div><label>Note (optional)</label><input id="sale_note" placeholder="jaise: cash+udhaar"></div>
+      </div>
+      <div class="add-actions">
+        <button class="btn-add-submit" id="saleSubmitBtn">➕ Save Sale</button>
+        <span class="add-status" id="saleStatus"></span>
+      </div>
+    </div>
+    <div id="salesTableHost"><div class="loading">Loading…</div></div>
+  </div>
+
+  <div id="view-requirements" class="view">
+    <div class="panel-card">
+      <h3>Naya Requirement jodein</h3>
+      <div class="add-grid">
+        <div><label>Item</label><input id="req_item" placeholder="jaise: Attar Oudh 100ml"></div>
+        <div><label>Quantity</label><input id="req_qty" inputmode="decimal" placeholder="jaise: 5"></div>
+        <div><label>Quantity Type</label><input id="req_unit" placeholder="jaise: Box / Kg / Pcs"></div>
+        <div><label>Supplier</label><input id="req_supplier" placeholder="jaise: Baseda Anil"></div>
+      </div>
+      <div class="add-actions">
+        <button class="btn-add-submit" id="reqSubmitBtn">➕ Add Requirement</button>
+        <span class="add-status" id="reqStatus"></span>
+      </div>
+    </div>
+    <div id="reqTableHost"><div class="loading">Loading…</div></div>
+  </div>
 </div>
 <div id="toastHost"></div>
 <div id="pdfRenderArea" style="position:absolute; left:-9999px; top:0; width:700px; background:#fff;"></div>
@@ -1002,6 +1071,207 @@ billPdfBtn.addEventListener('click', async () => {
   } finally {
     billPdfBtn.disabled = false;
     billPdfBtn.textContent = originalText;
+  }
+});
+
+// ====== VIEW TABS ======
+document.querySelectorAll('.view-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const view = btn.getAttribute('data-view');
+    document.querySelectorAll('.view-tab').forEach(b => b.classList.toggle('active', b === btn));
+    document.getElementById('view-rates').classList.toggle('active', view === 'rates');
+    document.getElementById('view-sales').classList.toggle('active', view === 'sales');
+    document.getElementById('view-requirements').classList.toggle('active', view === 'requirements');
+    if (view === 'sales') loadSales();
+    if (view === 'requirements') loadRequirements();
+  });
+});
+
+// ====== DAILY SALE ======
+let salesRows = [];
+
+function isoToday() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+}
+document.getElementById('sale_date').value = isoToday();
+
+async function loadSales() {
+  const host = document.getElementById('salesTableHost');
+  host.innerHTML = '<div class="loading">Loading…</div>';
+  try {
+    const res = await fetch(API_URL + '?sheet=sales', { method: 'GET', cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const values = data.values || [];
+    salesRows = values.slice(1)
+      .map((r, idx) => ({ row: idx + 2, date: r[0] || '', amount: r[1] || '', note: r[2] || '' }))
+      .filter(r => r.date || r.amount);
+    renderSales();
+  } catch (err) {
+    console.error(err);
+    host.innerHTML = '<div class="empty">Load nahi ho saka, "🔄 Refresh" try karein</div>';
+  }
+}
+
+function renderSales() {
+  const host = document.getElementById('salesTableHost');
+  if (!salesRows.length) { host.innerHTML = '<div class="empty">Abhi koi sale entry nahi hai</div>'; return; }
+  const sorted = salesRows.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.row - a.row));
+  const total = salesRows.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+  let html = '<div class="sale-total">Total (sab entries): ₹' + total.toLocaleString('en-IN') + '</div><div class="sale-list">';
+  sorted.forEach(r => {
+    html += '<div class="sale-row"><div class="sale-date">' + esc(r.date) + '</div><div class="sale-amt">₹' + esc(r.amount) + '</div>' +
+      (r.note ? '<div class="sale-note">' + esc(r.note) + '</div>' : '') + '</div>';
+  });
+  host.innerHTML = html + '</div>';
+}
+
+document.getElementById('saleSubmitBtn').addEventListener('click', async () => {
+  const dateEl = document.getElementById('sale_date');
+  const amountEl = document.getElementById('sale_amount');
+  const noteEl = document.getElementById('sale_note');
+  const statusEl = document.getElementById('saleStatus');
+  const btn = document.getElementById('saleSubmitBtn');
+  const date = dateEl.value || isoToday();
+  const amount = amountEl.value.trim();
+  const note = noteEl.value.trim();
+  if (!amount) {
+    statusEl.textContent = 'Amount zaroori hai';
+    statusEl.className = 'add-status err';
+    return;
+  }
+  btn.disabled = true;
+  statusEl.textContent = 'Save ho raha hai…';
+  statusEl.className = 'add-status';
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'addSale', date: date, amount: amount, note: note })
+    });
+    const data = await res.json();
+    if (data.status !== 'ok') throw new Error(data.message || 'unknown error');
+    statusEl.textContent = '✅ Save ho gaya';
+    statusEl.className = 'add-status ok';
+    amountEl.value = '';
+    noteEl.value = '';
+    dateEl.value = isoToday();
+    loadSales();
+  } catch (err) {
+    console.error(err);
+    statusEl.textContent = '❌ Save nahi hua, dobara try karein';
+    statusEl.className = 'add-status err';
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ====== REQUIREMENTS ======
+let reqRows = [];
+
+async function loadRequirements() {
+  const host = document.getElementById('reqTableHost');
+  host.innerHTML = '<div class="loading">Loading…</div>';
+  try {
+    const res = await fetch(API_URL + '?sheet=requirements', { method: 'GET', cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const values = data.values || [];
+    reqRows = values.slice(1)
+      .map((r, idx) => ({
+        row: idx + 2, item: r[0] || '', qty: r[1] || '', unit: r[2] || '',
+        supplier: r[3] || '', dateAdded: r[4] || '',
+        received: r[5] === true || (r[5] || '').toString().trim().toUpperCase() === 'TRUE'
+      }))
+      .filter(r => r.item);
+    renderRequirements();
+  } catch (err) {
+    console.error(err);
+    host.innerHTML = '<div class="empty">Load nahi ho saka, "🔄 Refresh" try karein</div>';
+  }
+}
+
+function renderRequirements() {
+  const host = document.getElementById('reqTableHost');
+  if (!reqRows.length) { host.innerHTML = '<div class="empty">Abhi koi requirement nahi hai</div>'; return; }
+  // Pending (not yet received) items first, received ones after.
+  const sorted = reqRows.slice().sort((a, b) => (a.received === b.received ? 0 : a.received ? 1 : -1));
+  let html = '<div class="req-list">';
+  sorted.forEach(r => {
+    html += '<div class="req-row' + (r.received ? ' received' : '') + '">' +
+      '<div class="req-top"><div><div class="req-item">' + esc(r.item) + '</div>' +
+      '<div class="req-meta">' + esc(r.qty) + ' ' + esc(r.unit) + (r.supplier ? ' · ' + esc(r.supplier) : '') + '</div>' +
+      '<div class="req-meta">Added: ' + esc(r.dateAdded) + '</div></div>' +
+      '<span class="badge ' + (r.received ? 'no' : 'yes') + '">' + (r.received ? 'Received' : 'Pending') + '</span></div>' +
+      (r.received ? '' : '<div class="req-actions"><button class="btn-receive" data-row="' + r.row + '">✅ Received mark karein</button></div>') +
+      '</div>';
+  });
+  host.innerHTML = html + '</div>';
+  host.querySelectorAll('.btn-receive').forEach(btn => {
+    btn.addEventListener('click', () => markReceived(parseInt(btn.getAttribute('data-row'), 10), btn));
+  });
+}
+
+async function markReceived(rowNum, btn) {
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'markReceived', row: rowNum })
+    });
+    const data = await res.json();
+    if (data.status !== 'ok') throw new Error(data.message || 'unknown error');
+    showToast('Item "Received" mark ho gaya ✅', 'ok');
+    loadRequirements();
+  } catch (err) {
+    console.error(err);
+    showToast('Save nahi hua, dobara try karein', 'err');
+    btn.disabled = false;
+    btn.textContent = '✅ Received mark karein';
+  }
+}
+
+document.getElementById('reqSubmitBtn').addEventListener('click', async () => {
+  const itemEl = document.getElementById('req_item');
+  const qtyEl = document.getElementById('req_qty');
+  const unitEl = document.getElementById('req_unit');
+  const supplierEl = document.getElementById('req_supplier');
+  const statusEl = document.getElementById('reqStatus');
+  const btn = document.getElementById('reqSubmitBtn');
+  const item = itemEl.value.trim();
+  const qty = qtyEl.value.trim();
+  const unit = unitEl.value.trim();
+  const supplier = supplierEl.value.trim();
+  if (!item) {
+    statusEl.textContent = 'Item ka naam zaroori hai';
+    statusEl.className = 'add-status err';
+    return;
+  }
+  btn.disabled = true;
+  statusEl.textContent = 'Add ho raha hai…';
+  statusEl.className = 'add-status';
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'addRequirement', item: item, quantity: qty, unit: unit, supplier: supplier, date: todayStr() })
+    });
+    const data = await res.json();
+    if (data.status !== 'ok') throw new Error(data.message || 'unknown error');
+    statusEl.textContent = '✅ Add ho gaya';
+    statusEl.className = 'add-status ok';
+    itemEl.value = ''; qtyEl.value = ''; unitEl.value = ''; supplierEl.value = '';
+    loadRequirements();
+  } catch (err) {
+    console.error(err);
+    statusEl.textContent = '❌ Add nahi hua, dobara try karein';
+    statusEl.className = 'add-status err';
+  } finally {
+    btn.disabled = false;
   }
 });
 
