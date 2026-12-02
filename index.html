@@ -41,11 +41,11 @@
   .refresh-btn:active { background: var(--accent-soft); }
   .wrap { max-width: 100%; margin: 0 auto; padding: 0 10px; }
   .search-bar {
-    margin: 0; padding: 8px 0 10px; display: flex; gap: 8px; background: #f2f5f6;
+    margin: 0; padding: 8px 0 10px; display: flex; flex-wrap: wrap; gap: 8px; background: #f2f5f6;
     position: sticky; top: var(--tabs-bottom, 112px); z-index: 5;
   }
   .search-bar input {
-    flex: 1; padding: 11px 13px; font-size: 15px; border: 1.5px solid var(--line);
+    flex: 1 1 100%; padding: 11px 13px; font-size: 15px; border: 1.5px solid var(--line);
     border-radius: 12px; outline: none; background: #fff;
   }
   .search-bar input:focus { border-color: var(--accent); }
@@ -116,6 +116,17 @@
     border: none; background: #8a5a2c; color: #fff; cursor: pointer;
   }
   .bill-toggle-btn:active { background: #6e4722; }
+  .sale-toggle-btn {
+    flex-shrink: 0; padding: 0 14px; font-size: 14px; font-weight: 700; border-radius: 12px;
+    border: none; background: #3f7d8c; color: #fff; cursor: pointer;
+  }
+  .sale-toggle-btn:active { background: #2c5964; }
+  .sale-panel {
+    display: none; background: #fff; border: 1.5px solid #3f7d8c; border-radius: 12px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .sale-panel.open { display: block; }
+  .sale-panel h3 { margin: 0 0 10px; font-size: 14px; color: #2c5964; }
   .bill-panel {
     display: none; background: #fff; border: 1.5px solid #8a5a2c; border-radius: 12px;
     padding: 14px; margin-bottom: 12px;
@@ -273,7 +284,6 @@
 <div class="wrap">
   <div class="view-tabs">
     <button class="view-tab active" id="tabRates" data-view="rates">📋 Rate List</button>
-    <button class="view-tab" id="tabSales" data-view="sales">📈 Daily Sale</button>
     <button class="view-tab" id="tabReq" data-view="requirements">📦 Requirements</button>
   </div>
   <div id="view-rates" class="view active">
@@ -281,6 +291,7 @@
     <input id="searchBox" type="text" placeholder="Item ढूंढें... (Hindi/English/vendor)" autocomplete="off">
     <button class="add-toggle-btn" id="addToggleBtn">+ Add Item</button>
     <button class="bill-toggle-btn" id="billToggleBtn">🧾 New Bill</button>
+    <button class="sale-toggle-btn" id="saleToggleBtn">📈 Daily Sale</button>
   </div>
   <div class="bill-panel" id="billPanel">
     <h3>नया Bill बनाएं</h3>
@@ -317,6 +328,19 @@
       <button class="btn-bill-clear" id="billClearBtn">Clear</button>
     </div>
   </div>
+  <div class="sale-panel" id="salePanel">
+    <h3>📈 Aaj ki Sale jodein</h3>
+    <div class="add-grid">
+      <div><label>Date</label><input id="sale_date" type="date"></div>
+      <div><label>Total Sale (₹)</label><input id="sale_amount" inputmode="decimal" placeholder="jaise: 4500"></div>
+      <div><label>Note (optional)</label><input id="sale_note" placeholder="jaise: cash+udhaar"></div>
+    </div>
+    <div class="add-actions">
+      <button class="btn-add-submit" id="saleSubmitBtn">➕ Save Sale</button>
+      <span class="add-status" id="saleStatus"></span>
+    </div>
+    <div id="salesTableHost"><div class="loading">Loading…</div></div>
+  </div>
   <div class="add-panel" id="addPanel">
     <h3>नया item जोड़ें</h3>
     <div class="add-grid">
@@ -339,22 +363,6 @@
   <div class="stats" id="statsLine"></div>
   <div id="tableHost"><div class="loading">Loading…</div></div>
   <div class="footer-note" id="footerNote"></div>
-  </div>
-
-  <div id="view-sales" class="view">
-    <div class="panel-card">
-      <h3>Aaj ki Sale jodein</h3>
-      <div class="add-grid">
-        <div><label>Date</label><input id="sale_date" type="date"></div>
-        <div><label>Total Sale (₹)</label><input id="sale_amount" inputmode="decimal" placeholder="jaise: 4500"></div>
-        <div><label>Note (optional)</label><input id="sale_note" placeholder="jaise: cash+udhaar"></div>
-      </div>
-      <div class="add-actions">
-        <button class="btn-add-submit" id="saleSubmitBtn">➕ Save Sale</button>
-        <span class="add-status" id="saleStatus"></span>
-      </div>
-    </div>
-    <div id="salesTableHost"><div class="loading">Loading…</div></div>
   </div>
 
   <div id="view-requirements" class="view">
@@ -659,6 +667,7 @@ addToggleBtn.addEventListener('click', () => {
   addPanel.classList.toggle('open');
   addToggleBtn.textContent = addPanel.classList.contains('open') ? '✕ Close' : '+ Add Item';
   if (opening) document.getElementById('add_item_hi').focus();
+  closeOtherPanels('add');
 });
 
 addCancelBtn.addEventListener('click', () => {
@@ -756,7 +765,33 @@ billToggleBtn.addEventListener('click', () => {
   const opening = !billPanel.classList.contains('open');
   if (opening) { openBillPanel(); }
   else { billPanel.classList.remove('open'); billToggleBtn.textContent = '🧾 New Bill'; }
-  if (addPanel.classList.contains('open')) { addPanel.classList.remove('open'); addToggleBtn.textContent = '+ Add Item'; }
+  closeOtherPanels('bill');
+});
+
+// Closes the add-item / bill / daily-sale panels other than the one just opened,
+// so only one slide-down panel is ever open at a time.
+function closeOtherPanels(except) {
+  if (except !== 'add' && addPanel.classList.contains('open')) {
+    addPanel.classList.remove('open'); addToggleBtn.textContent = '+ Add Item';
+  }
+  if (except !== 'bill' && billPanel.classList.contains('open')) {
+    billPanel.classList.remove('open'); billToggleBtn.textContent = '🧾 New Bill';
+  }
+  const salePanelEl = document.getElementById('salePanel');
+  const saleToggleBtnEl = document.getElementById('saleToggleBtn');
+  if (except !== 'sale' && salePanelEl && salePanelEl.classList.contains('open')) {
+    salePanelEl.classList.remove('open'); saleToggleBtnEl.textContent = '📈 Daily Sale';
+  }
+}
+
+document.getElementById('saleToggleBtn').addEventListener('click', () => {
+  const salePanelEl = document.getElementById('salePanel');
+  const saleToggleBtnEl = document.getElementById('saleToggleBtn');
+  const opening = !salePanelEl.classList.contains('open');
+  salePanelEl.classList.toggle('open');
+  saleToggleBtnEl.textContent = opening ? '✕ Close' : '📈 Daily Sale';
+  closeOtherPanels('sale');
+  if (opening) loadSales();
 });
 
 let billSuggestMatches = [];
@@ -1100,9 +1135,7 @@ document.querySelectorAll('.view-tab').forEach(btn => {
     const view = btn.getAttribute('data-view');
     document.querySelectorAll('.view-tab').forEach(b => b.classList.toggle('active', b === btn));
     document.getElementById('view-rates').classList.toggle('active', view === 'rates');
-    document.getElementById('view-sales').classList.toggle('active', view === 'sales');
     document.getElementById('view-requirements').classList.toggle('active', view === 'requirements');
-    if (view === 'sales') loadSales();
     if (view === 'requirements') loadRequirements();
   });
 });
