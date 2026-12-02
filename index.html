@@ -97,7 +97,7 @@
 
   .add-panel {
     display: none; background: #fff; border: 1.5px solid var(--accent); border-radius: 12px;
-    padding: 14px; margin-bottom: 12px;
+    padding: 14px; margin-bottom: 12px; scroll-margin-top: var(--tabs-bottom, 112px);
   }
   .add-panel.open { display: block; }
   .add-panel h3 { margin: 0 0 10px; font-size: 14px; color: var(--accent-dark); }
@@ -120,13 +120,13 @@
 
   .sale-panel {
     display: none; background: #fff; border: 1.5px solid #3f7d8c; border-radius: 12px;
-    padding: 14px; margin-bottom: 12px;
+    padding: 14px; margin-bottom: 12px; scroll-margin-top: var(--tabs-bottom, 112px);
   }
   .sale-panel.open { display: block; }
   .sale-panel h3 { margin: 0 0 10px; font-size: 14px; color: #2c5964; }
   .bill-panel {
     display: none; background: #fff; border: 1.5px solid #8a5a2c; border-radius: 12px;
-    padding: 14px; margin-bottom: 12px;
+    padding: 14px; margin-bottom: 12px; scroll-margin-top: var(--tabs-bottom, 112px);
   }
   .bill-panel.open { display: block; }
   .bill-panel h3 { margin: 0 0 10px; font-size: 14px; color: #6e4722; }
@@ -1154,7 +1154,7 @@ document.querySelectorAll('.view-tab').forEach(btn => {
     document.querySelectorAll('.view-tab').forEach(b => b.classList.toggle('active', b === btn));
     document.getElementById('view-rates').classList.toggle('active', view === 'rates');
     document.getElementById('view-requirements').classList.toggle('active', view === 'requirements');
-    if (view === 'requirements') loadRequirements();
+    if (view === 'requirements') { loadRequirements(); closeOtherPanels(''); }
   });
 });
 
@@ -1167,6 +1167,24 @@ function isoToday() {
   return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 }
 document.getElementById('sale_date').value = isoToday();
+
+// Google Sheets sometimes stores a date cell as its own Date type instead of
+// plain text (older entries, or if a column's text formatting ever resets),
+// which then comes back as a serial number or an ISO datetime string. Show
+// a clean DD-MM-YYYY regardless of which shape we get.
+function fmtDate(v) {
+  if (v === undefined || v === null || v === '') return '';
+  const s = String(v).trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return m[3] + '-' + m[2] + '-' + m[1];
+  if (/^\d+(\.\d+)?$/.test(s)) {
+    // Sheets date serial: days since 30-Dec-1899
+    const d = new Date(Date.UTC(1899, 11, 30) + Math.round(parseFloat(s)) * 86400000);
+    const pad = n => String(n).padStart(2, '0');
+    return pad(d.getUTCDate()) + '-' + pad(d.getUTCMonth() + 1) + '-' + d.getUTCFullYear();
+  }
+  return s;
+}
 
 async function loadSales() {
   const host = document.getElementById('salesTableHost');
@@ -1193,7 +1211,7 @@ function renderSales() {
   const total = salesRows.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
   let html = '<div class="sale-total">Total (sab entries): ₹' + total.toLocaleString('en-IN') + '</div><div class="sale-list">';
   sorted.forEach(r => {
-    html += '<div class="sale-row"><div class="sale-date">' + esc(r.date) + '</div><div class="sale-amt">₹' + esc(r.amount) + '</div>' +
+    html += '<div class="sale-row"><div class="sale-date">' + esc(fmtDate(r.date)) + '</div><div class="sale-amt">₹' + esc(r.amount) + '</div>' +
       (r.note ? '<div class="sale-note">' + esc(r.note) + '</div>' : '') + '</div>';
   });
   host.innerHTML = html + '</div>';
@@ -1274,7 +1292,7 @@ function renderRequirements() {
     html += '<div class="req-row' + (r.received ? ' received' : '') + '">' +
       '<div class="req-top"><div><div class="req-item">' + esc(r.item) + '</div>' +
       '<div class="req-meta">' + esc(r.qty) + ' ' + esc(r.unit) + (r.supplier ? ' · ' + esc(r.supplier) : '') + '</div>' +
-      '<div class="req-meta">Added: ' + esc(r.dateAdded) + '</div></div>' +
+      '<div class="req-meta">Added: ' + esc(fmtDate(r.dateAdded)) + '</div></div>' +
       '<span class="badge ' + (r.received ? 'no' : 'yes') + '">' + (r.received ? 'Received' : 'Pending') + '</span></div>' +
       (r.received ? '' : '<div class="req-actions"><button class="btn-receive" data-row="' + r.row + '">✅ Received mark karein</button></div>') +
       '</div>';
@@ -1329,7 +1347,7 @@ document.getElementById('reqSubmitBtn').addEventListener('click', async () => {
     const res = await fetch(API_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'addRequirement', item: item, quantity: qty, unit: unit, supplier: supplier, date: todayStr() })
+      body: JSON.stringify({ action: 'addRequirement', item: item, quantity: qty, unit: unit, supplier: supplier, date: isoToday() })
     });
     const data = await res.json();
     if (data.status !== 'ok') throw new Error(data.message || 'unknown error');
