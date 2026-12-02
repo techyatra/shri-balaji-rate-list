@@ -26,6 +26,18 @@
   }
   header h1 { margin: 0 0 3px; font-size: 16.5px; color: var(--accent-dark); line-height: 1.3; }
   header .sub { color: var(--muted); font-size: 11.5px; margin-bottom: 9px; }
+  .header-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-bottom: 9px; }
+  .header-actions button {
+    flex: 1 1 auto; min-width: 96px; padding: 10px 14px; font-size: 13.5px; font-weight: 700;
+    border-radius: 12px; border: none; color: #fff; cursor: pointer;
+  }
+  .add-toggle-btn { background: var(--accent); }
+  .add-toggle-btn:active { background: var(--accent-dark); }
+  .bill-toggle-btn { background: #8a5a2c; }
+  .bill-toggle-btn:active { background: #6e4722; }
+  .sale-toggle-btn { background: #3f7d8c; }
+  .sale-toggle-btn:active { background: #2c5964; }
+  .header-actions button.open { outline: 2px solid var(--ink); outline-offset: 1px; }
   .pill-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .sync-pill {
     display: inline-flex; align-items: center; gap: 6px;
@@ -41,19 +53,14 @@
   .refresh-btn:active { background: var(--accent-soft); }
   .wrap { max-width: 100%; margin: 0 auto; padding: 0 10px; }
   .search-bar {
-    margin: 0; padding: 8px 0 10px; display: flex; flex-wrap: wrap; gap: 8px; background: #f2f5f6;
+    margin: 0; padding: 8px 0 10px; display: flex; gap: 8px; background: #f2f5f6;
     position: sticky; top: var(--tabs-bottom, 112px); z-index: 5;
   }
   .search-bar input {
-    flex: 1 1 100%; padding: 11px 13px; font-size: 15px; border: 1.5px solid var(--line);
+    flex: 1; padding: 11px 13px; font-size: 15px; border: 1.5px solid var(--line);
     border-radius: 12px; outline: none; background: #fff;
   }
   .search-bar input:focus { border-color: var(--accent); }
-  .add-toggle-btn {
-    flex-shrink: 0; padding: 0 16px; font-size: 14px; font-weight: 700; border-radius: 12px;
-    border: none; background: var(--accent); color: #fff; cursor: pointer;
-  }
-  .add-toggle-btn:active { background: var(--accent-dark); }
   .stats { font-size: 12px; color: var(--muted); margin: 2px 2px 8px; }
 
   .view-tabs {
@@ -111,16 +118,6 @@
   .add-status.ok { color: var(--ok-ink); }
   .add-status.err { color: var(--err-ink); }
 
-  .bill-toggle-btn {
-    flex-shrink: 0; padding: 0 14px; font-size: 14px; font-weight: 700; border-radius: 12px;
-    border: none; background: #8a5a2c; color: #fff; cursor: pointer;
-  }
-  .bill-toggle-btn:active { background: #6e4722; }
-  .sale-toggle-btn {
-    flex-shrink: 0; padding: 0 14px; font-size: 14px; font-weight: 700; border-radius: 12px;
-    border: none; background: #3f7d8c; color: #fff; cursor: pointer;
-  }
-  .sale-toggle-btn:active { background: #2c5964; }
   .sale-panel {
     display: none; background: #fff; border: 1.5px solid #3f7d8c; border-radius: 12px;
     padding: 14px; margin-bottom: 12px;
@@ -270,12 +267,21 @@
     .toast { font-size: 12.5px; }
   }
 
+  @media (max-width: 380px) {
+    .header-actions button { min-width: 0; flex: 1 1 30%; padding: 10px 6px; font-size: 12px; }
+  }
+
 </style>
 </head>
 <body>
 <header>
   <h1>Sri Balaji Traders &amp; A.P. Traders — Rate List</h1>
   <div class="sub">Wholesale Perfume &amp; General Stock · Tirupati</div>
+  <div class="header-actions">
+    <button class="add-toggle-btn" id="addToggleBtn">+ Add Item</button>
+    <button class="bill-toggle-btn" id="billToggleBtn">🧾 New Bill</button>
+    <button class="sale-toggle-btn" id="saleToggleBtn">📈 Daily Sale</button>
+  </div>
   <div class="pill-row">
     <span id="syncPill" class="sync-pill connecting">⏳ Connecting…</span>
     <button class="refresh-btn" id="refreshBtn">🔄 Refresh</button>
@@ -289,9 +295,6 @@
   <div id="view-rates" class="view active">
   <div class="search-bar">
     <input id="searchBox" type="text" placeholder="Item ढूंढें... (Hindi/English/vendor)" autocomplete="off">
-    <button class="add-toggle-btn" id="addToggleBtn">+ Add Item</button>
-    <button class="bill-toggle-btn" id="billToggleBtn">🧾 New Bill</button>
-    <button class="sale-toggle-btn" id="saleToggleBtn">📈 Daily Sale</button>
   </div>
   <div class="bill-panel" id="billPanel">
     <h3>नया Bill बनाएं</h3>
@@ -664,15 +667,19 @@ function clearAddForm() {
 
 addToggleBtn.addEventListener('click', () => {
   const opening = !addPanel.classList.contains('open');
+  if (opening) switchToRatesTab();
   addPanel.classList.toggle('open');
-  addToggleBtn.textContent = addPanel.classList.contains('open') ? '✕ Close' : '+ Add Item';
-  if (opening) document.getElementById('add_item_hi').focus();
+  addToggleBtn.classList.toggle('open', addPanel.classList.contains('open'));
+  if (opening) {
+    addPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById('add_item_hi').focus();
+  }
   closeOtherPanels('add');
 });
 
 addCancelBtn.addEventListener('click', () => {
   addPanel.classList.remove('open');
-  addToggleBtn.textContent = '+ Add Item';
+  addToggleBtn.classList.remove('open');
   clearAddForm();
 });
 
@@ -710,7 +717,7 @@ addSubmitBtn.addEventListener('click', async () => {
     showToast('<b>' + esc(item_hi || item_en) + '</b> add ho gaya — Sheet me bhi save ho gaya', 'ok');
     clearAddForm();
     addPanel.classList.remove('open');
-    addToggleBtn.textContent = '+ Add Item';
+    addToggleBtn.classList.remove('open');
     await loadData(true);
   } catch (err) {
     addStatus.textContent = 'Error — dobara try karein';
@@ -753,18 +760,27 @@ function money(n) {
   return '₹' + v.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 }
 
+// Switches to the Rate List tab — the Add Item / Bill / Daily Sale panels
+// all live inside it, so opening one from the header must bring it into view
+// even if the Requirements tab is currently active.
+function switchToRatesTab() {
+  const tabBtn = document.getElementById('tabRates');
+  if (tabBtn && !tabBtn.classList.contains('active')) tabBtn.click();
+}
+
 function openBillPanel() {
   billPanel.classList.add('open');
-  billToggleBtn.textContent = '✕ Close';
+  billToggleBtn.classList.add('open');
   billDateInp.value = todayStr();
+  billPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   // Jump straight into item search — saves a click every time a bill is started
   setTimeout(() => billSearch.focus(), 0);
 }
 
 billToggleBtn.addEventListener('click', () => {
   const opening = !billPanel.classList.contains('open');
-  if (opening) { openBillPanel(); }
-  else { billPanel.classList.remove('open'); billToggleBtn.textContent = '🧾 New Bill'; }
+  if (opening) { switchToRatesTab(); openBillPanel(); }
+  else { billPanel.classList.remove('open'); billToggleBtn.classList.remove('open'); }
   closeOtherPanels('bill');
 });
 
@@ -772,15 +788,15 @@ billToggleBtn.addEventListener('click', () => {
 // so only one slide-down panel is ever open at a time.
 function closeOtherPanels(except) {
   if (except !== 'add' && addPanel.classList.contains('open')) {
-    addPanel.classList.remove('open'); addToggleBtn.textContent = '+ Add Item';
+    addPanel.classList.remove('open'); addToggleBtn.classList.remove('open');
   }
   if (except !== 'bill' && billPanel.classList.contains('open')) {
-    billPanel.classList.remove('open'); billToggleBtn.textContent = '🧾 New Bill';
+    billPanel.classList.remove('open'); billToggleBtn.classList.remove('open');
   }
   const salePanelEl = document.getElementById('salePanel');
   const saleToggleBtnEl = document.getElementById('saleToggleBtn');
   if (except !== 'sale' && salePanelEl && salePanelEl.classList.contains('open')) {
-    salePanelEl.classList.remove('open'); saleToggleBtnEl.textContent = '📈 Daily Sale';
+    salePanelEl.classList.remove('open'); saleToggleBtnEl.classList.remove('open');
   }
 }
 
@@ -788,8 +804,10 @@ document.getElementById('saleToggleBtn').addEventListener('click', () => {
   const salePanelEl = document.getElementById('salePanel');
   const saleToggleBtnEl = document.getElementById('saleToggleBtn');
   const opening = !salePanelEl.classList.contains('open');
+  if (opening) switchToRatesTab();
   salePanelEl.classList.toggle('open');
-  saleToggleBtnEl.textContent = opening ? '✕ Close' : '📈 Daily Sale';
+  saleToggleBtnEl.classList.toggle('open', opening);
+  if (opening) salePanelEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
   closeOtherPanels('sale');
   if (opening) loadSales();
 });
