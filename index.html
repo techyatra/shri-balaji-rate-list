@@ -1213,7 +1213,7 @@ document.querySelectorAll('.view-tab').forEach(btn => {
     document.querySelectorAll('.view-tab').forEach(b => b.classList.toggle('active', b === btn));
     document.querySelectorAll('.view[id^="view-"]').forEach(p => p.classList.toggle('active', p.id === 'view-' + view));
     if (view === 'requirements') { loadRequirements(); closeOtherPanels(''); updatePanelMode(); }
-    if (view === 'suppliers') { closeOtherPanels(''); updatePanelMode(); renderSupplierDirectory(); }
+    if (view === 'suppliers') { closeOtherPanels(''); updatePanelMode(); loadSupplierDirectory(); }
   });
 });
 
@@ -1480,26 +1480,101 @@ function getSupplierRows(){
  return unique;
 }
 let supplierRows=getSupplierRows();
+let supplierSheetRows=[];
+
+function supplierKey(s){
+ return (s.name||'').trim().toLowerCase()+'|'+(s.city||'').trim().toLowerCase();
+}
+
+async function supplierApiPost(payload){
+ const res=await fetch(API_URL,{
+  method:'POST',
+  headers:{'Content-Type':'text/plain;charset=utf-8'},
+  body:JSON.stringify(payload)
+ });
+ const data=await res.json();
+ if(data.status!=='ok')throw new Error(data.message||'Supplier save failed');
+ return data;
+}
+
+async function loadSupplierDirectory(){
+ const host=document.getElementById('supplierList');
+ if(host)host.innerHTML='<div class="loading">Google Sheet se suppliers load ho rahe hain…</div>';
+ try{
+  const res=await fetch(API_URL+'?sheet=suppliers',{method:'GET',cache:'no-store'});
+  if(!res.ok)throw new Error('HTTP '+res.status);
+  const data=await res.json();
+  if(data.status==='error')throw new Error(data.message||'Supplier sheet load failed');
+  const values=data.values||[];
+  supplierSheetRows=values.slice(1).filter(r=>r[1]).map(r=>({
+   id:r[0]||'',name:r[1]||'',city:r[2]||'',address:r[3]||'',phone:r[4]||'',
+   products:r[5]||'',source:r[6]||'Google Sheet',verificationStatus:r[7]||'To Verify',
+   notes:r[8]||'',dateAdded:r[9]||''
+  }));
+
+  // Migrate older user-created browser entries to the shared sheet once.
+  let legacy=[];
+  try{legacy=JSON.parse(localStorage.getItem(SUPPLIER_KEY)||'[]').filter(s=>!s.source);}catch(e){}
+  const known=new Set(supplierSheetRows.map(supplierKey));
+  for(const s of legacy){
+   const key=supplierKey(s);
+   if(!s.name||!s.city||known.has(key))continue;
+   try{
+    await supplierApiPost({
+     action:'addSupplier',name:s.name,city:s.city,address:s.address||'',
+     phone:s.phone||'',products:s.products||'',source:'Website (migrated)',
+     verificationStatus:'To Verify',notes:s.notes||'User-added entry; details verify karein.'
+    });
+    known.add(key);
+    s.source='Website (migrated)';
+   }catch(migrationError){console.warn('Legacy supplier migration skipped:',migrationError);}
+  }
+  try{localStorage.setItem(SUPPLIER_KEY,JSON.stringify(legacy.concat(initialSupplierLeads)));}catch(e){}
+
+  // Sheet records take priority; static directory leads remain visible as reference leads.
+  const merged=[],seen=new Set();
+  supplierSheetRows.concat(supplierRows).forEach(s=>{
+   const key=supplierKey(s);
+   if(key!=='|'&&!seen.has(key)){seen.add(key);merged.push(s);}
+  });
+  supplierRows=merged;
+  renderSupplierDirectory();
+ }catch(err){
+  console.error(err);
+  if(host)host.innerHTML='<div class="empty">Google Sheet se suppliers load nahi ho paaye. API deployment aur Suppliers tab check karein. '+esc(err.message)+'</div>';
+ }
+}
+
 function renderSupplierDirectory(){
  const host=document.getElementById('supplierList');if(!host)return;
  const q=(document.getElementById('supplierSearch').value||'').trim().toLowerCase();
  const city=document.getElementById('supplierCity').value;
- const rows=supplierRows.filter(s=>(!city||s.city===city)&&[s.name,s.city,s.address,s.phone,s.products,s.notes].join(' ').toLowerCase().includes(q));
+ const rows=supplierRows.filter(s=>(!city||s.city===city)&&[s.name,s.city,s.address,s.phone,s.products,s.notes,s.verificationStatus].join(' ').toLowerCase().includes(q));
  if(!rows.length){host.innerHTML='<div class="empty">Koi supplier nahi mila. Add supplier se entry jodein.</div>';return;}
- host.innerHTML=rows.map(s=>'<article class="supplier-card"><h4>'+esc(s.name)+'</h4><div class="supplier-meta">📍 '+esc(s.city)+' · '+esc(s.address||'Address not listed')+'</div><div class="supplier-meta">☎ '+esc(s.phone||'Phone not listed')+'</div><div class="supplier-meta">Products: '+esc(s.products||'Not specified')+'</div><div class="supplier-meta">Source: '+esc(s.source||'Source not recorded')+'</div><div class="supplier-note">⚠ '+esc(s.notes||'Call/visit karke verify karein.')+'</div></article>').join('');
+ host.innerHTML=rows.map(s=>'<article class="supplier-card"><h4>'+esc(s.name)+'</h4><div class="supplier-meta">📍 '+esc(s.city)+' · '+esc(s.address||'Address not listed')+'</div><div class="supplier-meta">☎ '+esc(s.phone||'Phone not listed')+'</div><div class="supplier-meta">Products: '+esc(s.products||'Not specified')+'</div><div class="supplier-meta">Source: '+esc(s.source||'Website entry')+' · '+esc(s.verificationStatus||'To Verify')+'</div><div class="supplier-note">⚠ '+esc(s.notes||'Call/visit karke verify karein.')+'</div></article>').join('');
 }
 document.getElementById('supplierSearch').addEventListener('input',renderSupplierDirectory);
 document.getElementById('supplierCity').addEventListener('change',renderSupplierDirectory);
 document.getElementById('showSupplierFormBtn').addEventListener('click',()=>{document.getElementById('supplierFormWrap').hidden=false;document.getElementById('spName').focus();});
 document.getElementById('cancelSupplierBtn').addEventListener('click',()=>{document.getElementById('supplierFormWrap').hidden=true;});
-document.getElementById('saveSupplierBtn').addEventListener('click',()=>{
+document.getElementById('saveSupplierBtn').addEventListener('click',async()=>{
+ const btn=document.getElementById('saveSupplierBtn');
  const name=document.getElementById('spName').value.trim(),city=document.getElementById('spCity').value.trim();
  if(!name||!city){showToast('Supplier name aur market/city zaroori hai','err');return;}
- supplierRows.push({name,city,address:document.getElementById('spAddress').value.trim(),phone:document.getElementById('spPhone').value.trim(),products:document.getElementById('spProducts').value.trim(),notes:document.getElementById('spNotes').value.trim()||'User-added entry; details verify karein.'});
- try{localStorage.setItem(SUPPLIER_KEY,JSON.stringify(supplierRows));}catch(e){showToast('Browser storage unavailable; entry save nahi hui','err');return;}
- ['spName','spCity','spAddress','spPhone','spProducts','spNotes'].forEach(id=>document.getElementById(id).value='');
- document.getElementById('supplierFormWrap').hidden=true;document.getElementById('supplierSearch').value='';document.getElementById('supplierCity').value='';
- renderSupplierDirectory();showToast('Supplier is browser me save ho gaya','ok');
+ if(supplierRows.some(s=>supplierKey(s)===supplierKey({name,city}))){showToast('Ye supplier directory me pehle se hai','err');return;}
+ const supplier={name,city,address:document.getElementById('spAddress').value.trim(),phone:document.getElementById('spPhone').value.trim(),products:document.getElementById('spProducts').value.trim(),source:'Website',verificationStatus:'To Verify',notes:document.getElementById('spNotes').value.trim()||'User-added entry; details verify karein.'};
+ btn.disabled=true;btn.textContent='Saving…';
+ try{
+  const result=await supplierApiPost({action:'addSupplier',...supplier});
+  supplier.id=result.supplierId;
+  supplierRows.unshift(supplier);
+  try{localStorage.setItem(SUPPLIER_KEY,JSON.stringify(supplierRows));}catch(e){}
+  ['spName','spCity','spAddress','spPhone','spProducts','spNotes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('supplierFormWrap').hidden=true;document.getElementById('supplierSearch').value='';document.getElementById('supplierCity').value='';
+  renderSupplierDirectory();showToast('Supplier Google Sheet me save ho gaya','ok');
+ }catch(err){
+  console.error(err);showToast('Supplier save nahi hua: '+err.message,'err');
+ }finally{btn.disabled=false;btn.textContent='Save supplier';}
 });
 
 loadData(true);
