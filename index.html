@@ -273,6 +273,22 @@
     .header-actions button { padding: 5px 8px; font-size: 10.5px; }
   }
 
+/* Supplier directory styles (isolated) */
+.supplier-toolbar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.supplier-toolbar input,.supplier-toolbar select,.supplier-form input{width:100%;min-width:0;border:1.5px solid var(--line);background:var(--field-bg);border-radius:8px;padding:9px;font:inherit;color:var(--ink)}
+.supplier-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px}
+.supplier-form label{display:block;font-size:10.5px;font-weight:700;color:var(--muted);margin-bottom:4px}
+.supplier-form .wide{grid-column:1/-1}
+.supplier-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.supplier-btn{border:0;border-radius:8px;padding:9px 12px;font-weight:700;cursor:pointer;background:var(--accent);color:white}
+.supplier-btn.secondary{background:white;color:var(--accent-dark);border:1px solid var(--line)}
+.supplier-list{display:grid;gap:9px}
+.supplier-card{background:white;border:1px solid var(--line);border-radius:11px;padding:12px}
+.supplier-card h4{margin:0 0 5px;color:var(--accent-dark);font-size:14px}
+.supplier-meta{color:var(--muted);font-size:11.5px;line-height:1.5;overflow-wrap:anywhere}
+.supplier-note{margin-top:7px;font-size:11px;color:#8a6414;background:var(--warn-bg);padding:7px 9px;border-radius:7px}
+@media(max-width:520px){.supplier-toolbar{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -293,6 +309,7 @@
   <div class="view-tabs">
     <button class="view-tab active" id="tabRates" data-view="rates">📋 Rate List</button>
     <button class="view-tab" id="tabReq" data-view="requirements">📦 Requirements</button>
+    <button class="view-tab" id="tabSuppliers" data-view="suppliers">🏪 Suppliers</button>
   </div>
   <div class="sale-panel" id="salePanel">
     <h3>📈 Aaj ki Sale jodein</h3>
@@ -385,6 +402,40 @@
       </div>
     </div>
     <div id="reqTableHost"><div class="loading">Loading…</div></div>
+  </div>
+
+  <div id="view-suppliers" class="view">
+    <div class="panel-card">
+      <h3>🏪 Wholesale Market &amp; Supplier Directory</h3>
+      <div class="supplier-meta">Muzaffarnagar, Roorkee aur Deoband ke supplier leads. Call/visit karke current details, rates aur Purkazi delivery verify karein.</div>
+      <div class="supplier-toolbar">
+        <input id="supplierSearch" type="search" placeholder="Supplier, market ya product search karein">
+        <select id="supplierCity"><option value="">All markets</option><option>Muzaffarnagar</option><option>Roorkee</option><option>Deoband</option><option>Laksar</option></select>
+      </div>
+      <div class="supplier-actions"><button class="supplier-btn" id="showSupplierFormBtn">＋ Add supplier</button></div>
+      <div id="supplierFormWrap" hidden style="margin-top:12px">
+        <div class="supplier-form">
+          <div><label>Supplier / Shop name *</label><input id="spName" placeholder="Business name"></div>
+          <div><label>Market / City *</label><input id="spCity" placeholder="e.g. Muzaffarnagar"></div>
+          <div><label>Address</label><input id="spAddress" placeholder="Full address"></div>
+          <div><label>Phone</label><input id="spPhone" inputmode="tel" placeholder="Mobile number"></div>
+          <div class="wide"><label>Products / Categories</label><input id="spProducts" placeholder="Dry fruits, pulses, rice, FMCG..."></div>
+          <div class="wide"><label>Notes / Verification</label><input id="spNotes" placeholder="Call pending, delivery, GST, etc."></div>
+        </div>
+        <div class="supplier-actions"><button class="supplier-btn" id="saveSupplierBtn">Save supplier</button><button class="supplier-btn secondary" id="cancelSupplierBtn">Cancel</button></div>
+      </div>
+    </div>
+    <div class="panel-card"><h3>📋 Supplier leads</h3><div id="supplierList" class="supplier-list">Loading directory…</div></div>
+    <div class="panel-card">
+      <h3>🧺 Product varieties to compare</h3>
+      <div class="supplier-meta">Rates intentionally blank hain jab tak supplier se same grade, quantity aur delivery basis par quote verify na ho.</div>
+      <p><b>Dry fruits:</b> Chhuhara, Badam, Kaju, Kishmish, Munakka, Pista, Akhrot, Anjeer, Makhana.</p>
+      <p><b>Dals:</b> Arhar, Chana, Moong, Urad, Masoor, Rajma, Kabuli Chana.</p>
+      <p><b>Rice &amp; staples:</b> Basmati, Parmal, Sona Masoori, Broken rice, Atta, Maida, Suji, Besan, Daliya.</p>
+      <p><b>Spices &amp; oils:</b> Haldi, Mirch, Dhaniya, Jeera, Ajwain, Saunf, mustard, soybean, refined.</p>
+      <p><b>Packaged FMCG:</b> Biscuits, Namkeen, Tea, Detergent, Personal care, Beverages.</p>
+    </div>
+    <div class="footer-note">Supplier directory is saved only in this browser/device. It does not connect to or modify the existing Google Sheets/API data.</div>
   </div>
 </div>
 <div id="toastHost"></div>
@@ -1160,9 +1211,9 @@ document.querySelectorAll('.view-tab').forEach(btn => {
   btn.addEventListener('click', () => {
     const view = btn.getAttribute('data-view');
     document.querySelectorAll('.view-tab').forEach(b => b.classList.toggle('active', b === btn));
-    document.getElementById('view-rates').classList.toggle('active', view === 'rates');
-    document.getElementById('view-requirements').classList.toggle('active', view === 'requirements');
+    document.querySelectorAll('.view[id^="view-"]').forEach(p => p.classList.toggle('active', p.id === 'view-' + view));
     if (view === 'requirements') { loadRequirements(); closeOtherPanels(''); updatePanelMode(); }
+    if (view === 'suppliers') { closeOtherPanels(''); updatePanelMode(); renderSupplierDirectory(); }
   });
 });
 
@@ -1370,6 +1421,52 @@ document.getElementById('reqSubmitBtn').addEventListener('click', async () => {
   } finally {
     btn.disabled = false;
   }
+});
+
+
+// ===== Supplier Directory: isolated browser-local data only =====
+const SUPPLIER_KEY='shriBalajiSupplierDirectory_v1';
+const initialSupplierLeads=[
+{name:'Goel Dry Fruits',city:'Muzaffarnagar',address:'121/16, Sulteen Ganj, Aaloo Mandi, Sutharshahi, Muzaffarnagar, UP 251002',phone:'',products:'Dry fruits',notes:'Directory lead; phone and wholesale terms verify karein.'},
+{name:'Jain Kirana',city:'Muzaffarnagar',address:'Pan Mandi, Muzaffarnagar, UP 251002',phone:'+91 80064 14745',products:'Dry fruits, food products, spices',notes:'Call karke rates, stock aur Purkazi delivery verify karein.'},
+{name:'Sri Nath Ji Trading Company',city:'Muzaffarnagar',address:'Lamba Bazar Road, Pan Mandi, Muzaffarnagar, UP 251002',phone:'+91 98086 70830',products:'Wholesale grocery',notes:'Current details and rates verify karein.'},
+{name:'Maa Bhagwati Trading Company',city:'Muzaffarnagar',address:'141-B, Naveen Mandi Sthal, Muzaffarnagar, UP 251001',phone:'+91 94121 10444',products:'Wholesale grocery',notes:'Current details and rates verify karein.'},
+{name:'Diwan Chand and Company',city:'Muzaffarnagar',address:'133-B, Naveen Mandi Sthal, Muzaffarnagar, UP 251001',phone:'+91 91490 92687',products:'Grocery wholesale',notes:'Purkazi delivery confirm karein.'},
+{name:'Sharma Trading Company',city:'Muzaffarnagar',address:'267/3 North Gandhi Colony, near District Jail, Muzaffarnagar, UP 251002',phone:'+91 72486 08428',products:'Trading / grocery',notes:'Product range verify karein.'},
+{name:'New India Traders',city:'Roorkee',address:'Rampur Chungi, Roorkee, Uttarakhand 247667',phone:'+91 96397 59000',products:'Rice wholesale',notes:'Current rates and delivery verify karein.'},
+{name:'Karuna Enterprises',city:'Roorkee',address:'419 West Amber Talab, Roorkee, Uttarakhand 247667',phone:'+91 80060 00079',products:'FMCG wholesale',notes:'Brand authorization and delivery verify karein.'},
+{name:'SAFA TRADERS',city:'Deoband',address:'Bhaila Road, near Reti Chowk, Matkota, Deoband, UP 247554',phone:'',products:'FMCG wholesale',notes:'Phone and product range verify karein.'},
+{name:'Makbool Kiryana Store',city:'Deoband',address:'Purani Sabji Mandi, Tehsil Dhaal, Deoband, UP 247554',phone:'+91 84455 61859',products:'Kiryana / grocery',notes:'Wholesale rates verify karein.'},
+{name:'Shiba Provision Store',city:'Deoband',address:'Chimmipwara, Deoband, UP 247554',phone:'+91 93190 10654',products:'Provision / grocery',notes:'Wholesale rates verify karein.'},
+{name:'Aggarwal Provision Store',city:'Deoband',address:'Bhaila Road, Deoband, UP 247554',phone:'+91 93681 18653',products:'Provision / grocery',notes:'Wholesale rates verify karein.'}
+];
+function getSupplierRows(){
+ try{const v=localStorage.getItem(SUPPLIER_KEY);if(v!==null)return JSON.parse(v);}
+ catch(e){console.warn('Supplier local storage unavailable',e);}
+ try{localStorage.setItem(SUPPLIER_KEY,JSON.stringify(initialSupplierLeads));}catch(e){}
+ return initialSupplierLeads.slice();
+}
+let supplierRows=getSupplierRows();
+function renderSupplierDirectory(){
+ const host=document.getElementById('supplierList');if(!host)return;
+ const q=(document.getElementById('supplierSearch').value||'').trim().toLowerCase();
+ const city=document.getElementById('supplierCity').value;
+ const rows=supplierRows.filter(s=>(!city||s.city===city)&&[s.name,s.city,s.address,s.phone,s.products,s.notes].join(' ').toLowerCase().includes(q));
+ if(!rows.length){host.innerHTML='<div class="empty">Koi supplier nahi mila. Add supplier se entry jodein.</div>';return;}
+ host.innerHTML=rows.map(s=>'<article class="supplier-card"><h4>'+esc(s.name)+'</h4><div class="supplier-meta">📍 '+esc(s.city)+' · '+esc(s.address||'Address not listed')+'</div><div class="supplier-meta">☎ '+esc(s.phone||'Phone not listed')+'</div><div class="supplier-meta">Products: '+esc(s.products||'Not specified')+'</div><div class="supplier-note">⚠ '+esc(s.notes||'Call/visit karke verify karein.')+'</div></article>').join('');
+}
+document.getElementById('supplierSearch').addEventListener('input',renderSupplierDirectory);
+document.getElementById('supplierCity').addEventListener('change',renderSupplierDirectory);
+document.getElementById('showSupplierFormBtn').addEventListener('click',()=>{document.getElementById('supplierFormWrap').hidden=false;document.getElementById('spName').focus();});
+document.getElementById('cancelSupplierBtn').addEventListener('click',()=>{document.getElementById('supplierFormWrap').hidden=true;});
+document.getElementById('saveSupplierBtn').addEventListener('click',()=>{
+ const name=document.getElementById('spName').value.trim(),city=document.getElementById('spCity').value.trim();
+ if(!name||!city){showToast('Supplier name aur market/city zaroori hai','err');return;}
+ supplierRows.push({name,city,address:document.getElementById('spAddress').value.trim(),phone:document.getElementById('spPhone').value.trim(),products:document.getElementById('spProducts').value.trim(),notes:document.getElementById('spNotes').value.trim()||'User-added entry; details verify karein.'});
+ try{localStorage.setItem(SUPPLIER_KEY,JSON.stringify(supplierRows));}catch(e){showToast('Browser storage unavailable; entry save nahi hui','err');return;}
+ ['spName','spCity','spAddress','spPhone','spProducts','spNotes'].forEach(id=>document.getElementById(id).value='');
+ document.getElementById('supplierFormWrap').hidden=true;document.getElementById('supplierSearch').value='';document.getElementById('supplierCity').value='';
+ renderSupplierDirectory();showToast('Supplier is browser me save ho gaya','ok');
 });
 
 loadData(true);
