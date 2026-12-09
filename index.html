@@ -1473,16 +1473,11 @@ const initialSupplierLeads=[
 function getSupplierRows(){
  let saved=[];
  try{const v=localStorage.getItem(SUPPLIER_KEY);if(v!==null)saved=JSON.parse(v)||[];}catch(e){}
- const seen=new Set(saved.map(s=>(s.name||'').toLowerCase()+'|'+(s.city||'').toLowerCase()));
- const merged=saved.concat(initialSupplierLeads.filter(s=>!seen.has(s.name.toLowerCase()+'|'+s.city.toLowerCase())));
- try{localStorage.setItem(SUPPLIER_KEY,JSON.stringify(merged));}catch(e){}
- return merged;
-}
-function getSupplierRows(){
- try{const v=localStorage.getItem(SUPPLIER_KEY);if(v!==null)return JSON.parse(v);}
- catch(e){console.warn('Supplier local storage unavailable',e);}
- try{localStorage.setItem(SUPPLIER_KEY,JSON.stringify(initialSupplierLeads));}catch(e){}
- return initialSupplierLeads.slice();
+ const all=saved.concat(initialSupplierLeads);
+ const unique=[];const seen=new Set();
+ all.forEach(s=>{const k=(s.name||'').toLowerCase()+'|'+(s.city||'').toLowerCase();if(!seen.has(k)){seen.add(k);unique.push(s);}});
+ try{localStorage.setItem(SUPPLIER_KEY,JSON.stringify(unique));}catch(e){}
+ return unique;
 }
 let supplierRows=getSupplierRows();
 function renderSupplierDirectory(){
