@@ -1,0 +1,17 @@
+{
+  "name": "Sri Balaji Rate Bot",
+  "short_name": "Rate Bot",
+  "description": "Bol kar rate poochein — Sri Balaji Traders rate list voice assistant",
+  "start_url": "./voice.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#eaf6f2",
+  "theme_color": "#3f7d8c",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -475,6 +475,7 @@
 <div id="pdfRenderArea" style="position:absolute; left:-9999px; top:0; width:700px; background:#fff;"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="voice-bot.js"></script>
 <script>
 // ====== CONFIG ======
 const API_URL = "https://script.google.com/macros/s/AKfycbxc19MtnIOcHvsXV8mib9z2pDDTSzH6J4Xi9pC45kl1GHbTHuc8ll9-_sVr8gN4MPQgFg/exec";
@@ -1611,149 +1612,18 @@ document.getElementById('saveSupplierBtn').addEventListener('click',async()=>{
 });
 
 // ====== VOICE RATE BOT (Hindi) — "chinni kya bhav hai" style voice queries ======
-(function () {
-  const btn = document.getElementById('voiceBotBtn');
-  const panel = document.getElementById('voiceBotPanel');
-  const statusEl = document.getElementById('vbStatus');
-  const transcriptEl = document.getElementById('vbTranscript');
-  const answerEl = document.getElementById('vbAnswer');
-
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR || !window.speechSynthesis) {
-    // Voice input/output isn't supported in this browser (e.g. iOS Safari) — hide the mic entirely.
-    btn.hidden = true;
-    return;
+// Shared logic lives in voice-bot.js (also used by the standalone voice.html
+// shortcut page); here we just wire it up to this page's live data + DOM.
+createRateVoiceBot({
+  getRows: () => allRows,
+  elements: {
+    btn: document.getElementById('voiceBotBtn'),
+    panel: document.getElementById('voiceBotPanel'),
+    statusEl: document.getElementById('vbStatus'),
+    transcriptEl: document.getElementById('vbTranscript'),
+    answerEl: document.getElementById('vbAnswer')
   }
-
-  // Common Hindi question phrasing to strip out of what was heard, so
-  // "चीनी का भाव क्या है" becomes just "चीनी" before searching the rate list.
-  // Longer, more specific phrases are listed first so they match before the
-  // shorter words inside them get stripped individually.
-  const FILLER_WORDS = [
-    'का भाव क्या है', 'की कीमत क्या है', 'का रेट क्या है', 'का दाम क्या है',
-    'के भाव क्या है', 'के रेट क्या है',
-    'कितने का है', 'कितने की है', 'कितना है', 'कितने में है',
-    'बता दो', 'बतादो', 'बताओ', 'बोलो',
-    'का भाव', 'की कीमत', 'का रेट', 'का दाम', 'के भाव', 'के रेट',
-    'भाव क्या है', 'रेट क्या है', 'दाम क्या है', 'कीमत क्या है',
-    'चाहिए', 'भाव', 'रेट', 'दाम', 'कीमत', 'क्या है', 'है', 'का', 'की', 'के'
-  ];
-
-  function extractQuery(transcript) {
-    let q = ' ' + transcript.trim() + ' ';
-    FILLER_WORDS.forEach(w => { q = q.split(' ' + w + ' ').join(' '); });
-    q = q.replace(/\s+/g, ' ').trim();
-    return q || transcript.trim();
-  }
-
-  let hindiVoice = null;
-  function pickVoice() {
-    const voices = window.speechSynthesis.getVoices();
-    hindiVoice = voices.find(v => v.lang === 'hi-IN') || voices.find(v => v.lang && v.lang.startsWith('hi')) || null;
-  }
-  pickVoice();
-  window.speechSynthesis.onvoiceschanged = pickVoice;
-
-  function speak(text) {
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'hi-IN';
-      if (hindiVoice) u.voice = hindiVoice;
-      u.rate = 0.95;
-      window.speechSynthesis.speak(u);
-    } catch (err) { console.error(err); }
-  }
-
-  function findMatches(query) {
-    const f = query.toLowerCase();
-    return allRows.filter(r => (r.item_hi + ' ' + r.item_en + ' ' + r.vendor).toLowerCase().includes(f));
-  }
-
-  function describeItem(r) {
-    const name = r.item_hi || r.item_en || 'yeh item';
-    let msg = name + ' का रेट ';
-    msg += (r.rate ? r.rate + ' रुपये है' : 'अभी दर्ज नहीं है');
-    if (r.selling) msg += ', होलसेल प्राइस ' + r.selling + ' रुपये है';
-    if (r.unit) msg += ' (' + r.unit + ' के हिसाब से)';
-    msg += '।';
-    return msg;
-  }
-
-  function handleTranscript(transcript) {
-    transcriptEl.textContent = '"' + transcript + '"';
-    const query = extractQuery(transcript);
-    if (!query) {
-      statusEl.textContent = 'समझ नहीं पाया';
-      answerEl.textContent = 'Item ka naam dobara boliye.';
-      speak('माफ़ कीजिए, समझ नहीं पाया। कृपया दोबारा बोलिए।');
-      return;
-    }
-    const matches = findMatches(query);
-    if (matches.length === 0) {
-      statusEl.textContent = 'नहीं मिला';
-      answerEl.textContent = '"' + query + '" rate list me nahi mila.';
-      speak('माफ़ कीजिए, ' + query + ' रेट लिस्ट में नहीं मिला।');
-    } else {
-      const r = matches[0];
-      statusEl.textContent = matches.length > 1 ? (matches.length + ' items mile, pehla:') : 'मिल गया';
-      answerEl.textContent = (r.item_hi || r.item_en) + ' — Rate: ₹' + (r.rate || '—') +
-        (r.selling ? ', Wholesale: ₹' + r.selling : '') + (r.unit ? ' (' + r.unit + ')' : '');
-      speak(describeItem(r));
-    }
-  }
-
-  let recognition = null;
-  let listening = false;
-  let hidePanelTimer = null;
-
-  function startListening() {
-    if (listening) return;
-    if (hidePanelTimer) clearTimeout(hidePanelTimer);
-    recognition = new SR();
-    recognition.lang = 'hi-IN';
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-
-    listening = true;
-    btn.classList.add('listening');
-    panel.hidden = false;
-    statusEl.textContent = 'सुन रहा हूँ… बोलिए';
-    transcriptEl.textContent = '';
-    answerEl.textContent = '';
-
-    recognition.onresult = (e) => {
-      const transcript = e.results[0][0].transcript;
-      handleTranscript(transcript);
-    };
-    recognition.onerror = (e) => {
-      statusEl.textContent = 'सुनाई नहीं दिया';
-      answerEl.textContent = e.error === 'not-allowed'
-        ? 'Microphone ki permission allow karein.'
-        : 'Dobara mic button dabayein aur try karein.';
-    };
-    recognition.onend = () => {
-      listening = false;
-      btn.classList.remove('listening');
-      hidePanelTimer = setTimeout(() => { panel.hidden = true; }, 6000);
-    };
-    try {
-      recognition.start();
-    } catch (err) {
-      listening = false;
-      btn.classList.remove('listening');
-      panel.hidden = true;
-    }
-  }
-
-  btn.addEventListener('click', () => {
-    if (listening) {
-      if (recognition) recognition.stop();
-      return;
-    }
-    startListening();
-  });
-})();
+});
 
 loadData(true);
 setInterval(() => loadData(false), 30000);
