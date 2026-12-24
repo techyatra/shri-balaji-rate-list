@@ -158,8 +158,23 @@
         u.lang = 'hi-IN';
         if (chosenVoice) u.voice = chosenVoice;
         u.rate = 1.15;
+        // Keep the answer panel open for as long as it's actually being read
+        // out — a multi-item answer (several matches) takes much longer to
+        // speak than a single-item one, and the panel used to close on a
+        // fixed timer tied to when listening stopped, cutting the narration
+        // off mid-sentence. We now close it shortly after the utterance
+        // really ends, with a generous length-based fallback in case the
+        // browser never fires onend (known to happen on some Android
+        // WebViews/TTS engines).
+        const fallbackMs = Math.max(4000, text.length * 90) + 3000;
+        scheduleHide(fallbackMs);
+        u.onend = () => scheduleHide(2500);
+        u.onerror = () => scheduleHide(2500);
         global.speechSynthesis.speak(u);
-      } catch (err) { console.error(err); }
+      } catch (err) {
+        console.error(err);
+        scheduleHide(2500);
+      }
     }
 
     function findMatches(query) {
@@ -273,10 +288,14 @@
     let recognition = null;
     let listening = false;
     let hidePanelTimer = null;
+    function scheduleHide(ms) {
+      if (hidePanelTimer) clearTimeout(hidePanelTimer);
+      hidePanelTimer = setTimeout(() => { panel.hidden = true; hidePanelTimer = null; }, ms);
+    }
 
     function startListening() {
       if (listening) return;
-      if (hidePanelTimer) clearTimeout(hidePanelTimer);
+      if (hidePanelTimer) { clearTimeout(hidePanelTimer); hidePanelTimer = null; }
       recognition = new SR();
       recognition.lang = 'hi-IN';
       recognition.interimResults = false;
@@ -299,11 +318,18 @@
         answerEl.textContent = e.error === 'not-allowed'
           ? 'Microphone ki permission allow karein.'
           : 'Dobara mic button dabayein aur try karein.';
+        scheduleHide(5000);
       };
       recognition.onend = () => {
         listening = false;
         btn.classList.remove('listening');
-        hidePanelTimer = setTimeout(() => { panel.hidden = true; }, 7000);
+        // speak() (called from handleTranscripts, which runs synchronously
+        // inside onresult just before this fires) already schedules the
+        // panel's hide based on how long the answer takes to read out — do
+        // not stomp on that with a fixed timer here. Only fall back to a
+        // short timer when nothing ever matched/spoke at all, e.g. the
+        // recognizer timed out on silence with no onresult.
+        if (!hidePanelTimer) scheduleHide(4000);
       };
       try {
         recognition.start();
