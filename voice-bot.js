@@ -193,11 +193,12 @@
         : { matches: [], fuzzy: false, score: 0 };
     }
 
+    // We only ever speak/show ONE number: the wholesale (selling) price —
+    // never the purchase "rate" column, and never both together.
     function describeItem(r, caveats) {
       const name = r.item_hi || r.item_en || 'yeh item';
-      let msg = name + ' का रेट ';
-      msg += (r.rate ? r.rate + ' रुपये है' : 'अभी दर्ज नहीं है');
-      if (r.selling) msg += ', होलसेल प्राइस ' + r.selling + ' रुपये है';
+      let msg = name + ' का होलसेल भाव ';
+      msg += (r.selling ? r.selling + ' रुपये है' : 'अभी दर्ज नहीं है');
       if (r.unit) msg += ' (' + r.unit + ' के हिसाब से)';
       msg += '।';
       if (caveats && caveats.length) msg += ' ' + caveats.join(' ');
@@ -258,10 +259,11 @@
         shownCaveats.push(matches.length + ' matches mile — pehla dikhaya gaya hai');
       }
 
+      // Show/speak only ONE amount — the wholesale (selling) price. No rate,
+      // no vendor, no extra numbers.
       statusEl.textContent = fuzzy ? 'शायद ये (confirm karein):' : 'मिल गया';
-      answerEl.innerHTML = (top.item_hi || top.item_en) + ' — Rate: ₹' + (top.rate || '—') +
-        (top.selling ? ', Wholesale: ₹' + top.selling : '') + (top.unit ? ' (' + top.unit + ')' : '') +
-        (top.vendor ? '<br><span style="opacity:.7">Vendor: ' + top.vendor + '</span>' : '') +
+      answerEl.innerHTML = (top.item_hi || top.item_en) + ' — Wholesale: ₹' + (top.selling || '—') +
+        (top.unit ? ' (' + top.unit + ')' : '') +
         (shownCaveats.length ? '<br><span style="color:#b3261e">' + shownCaveats.join(' · ') + '</span>' : '');
       speak(describeItem(top, spokenCaveats));
     }
