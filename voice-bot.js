@@ -193,15 +193,34 @@
         : { matches: [], fuzzy: false, score: 0 };
     }
 
-    // We only ever speak/show ONE number: the wholesale (selling) price —
-    // never the purchase "rate" column, and never both together.
-    function describeItem(r, caveats) {
+    // A sheet cell like "85/90" means two price tiers. Spoken aloud as
+    // "85/90" it's confusing, so read it out as "85 से 90 रुपये". Shown on
+    // screen it becomes "85–90" for the same reason.
+    function parsePriceRange(selling) {
+      const s = String(selling == null ? '' : selling).trim();
+      const m = s.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+      return m ? [m[1], m[2]] : null;
+    }
+    function formatPriceSpoken(selling) {
+      if (selling === '' || selling == null) return 'अभी दर्ज नहीं है';
+      const range = parsePriceRange(selling);
+      if (range) return range[0] + ' से ' + range[1] + ' रुपये';
+      return selling + ' रुपये';
+    }
+    function formatPriceDisplay(selling) {
+      if (selling === '' || selling == null) return '—';
+      const range = parsePriceRange(selling);
+      if (range) return range[0] + '–' + range[1];
+      return String(selling);
+    }
+
+    // We only ever speak/show ONE number per item: the wholesale (selling)
+    // price — never the purchase "rate" column, and never both together.
+    function describeItem(r) {
       const name = r.item_hi || r.item_en || 'yeh item';
-      let msg = name + ' का होलसेल भाव ';
-      msg += (r.selling ? r.selling + ' रुपये है' : 'अभी दर्ज नहीं है');
+      let msg = name + ' का होलसेल भाव ' + formatPriceSpoken(r.selling);
       if (r.unit) msg += ' (' + r.unit + ' के हिसाब से)';
       msg += '।';
-      if (caveats && caveats.length) msg += ' ' + caveats.join(' ');
       return msg;
     }
 
@@ -240,32 +259,15 @@
         return;
       }
 
-      const top = matches[0];
-      const needsCheck = verifyState(top.verify) === 'unsure';
-      const multiple = matches.length > 1;
-
-      const spokenCaveats = [];
-      const shownCaveats = [];
-      if (fuzzy) {
-        spokenCaveats.push('yeh andaaza se mila hai, naam confirm kar lijiye.');
-        shownCaveats.push('⚠️ Andaaza se match hua (fuzzy) — confirm karein');
-      }
-      if (needsCheck) {
-        spokenCaveats.push('iska rate abhi verify nahi hua hai.');
-        shownCaveats.push('⚠️ Verify nahi hua hai');
-      }
-      if (multiple) {
-        spokenCaveats.push(matches.length + ' items match hue hain, agar galat ho to vendor ka naam bhi boliye.');
-        shownCaveats.push(matches.length + ' matches mile — pehla dikhaya gaya hai');
-      }
-
-      // Show/speak only ONE amount — the wholesale (selling) price. No rate,
-      // no vendor, no extra numbers.
-      statusEl.textContent = fuzzy ? 'शायद ये (confirm karein):' : 'मिल गया';
-      answerEl.innerHTML = (top.item_hi || top.item_en) + ' — Wholesale: ₹' + (top.selling || '—') +
-        (top.unit ? ' (' + top.unit + ')' : '') +
-        (shownCaveats.length ? '<br><span style="color:#b3261e">' + shownCaveats.join(' · ') + '</span>' : '');
-      speak(describeItem(top, spokenCaveats));
+      // When one spoken name matches several items (e.g. same product in
+      // different pack sizes), read out and show EVERY one of them with its
+      // own wholesale price — never silently pick just the first and drop
+      // the rest. No other caveat text — just the names and prices.
+      statusEl.textContent = matches.length > 1 ? matches.length + ' items मिले' : 'मिल गया';
+      answerEl.innerHTML = matches.map(r =>
+        (r.item_hi || r.item_en) + ' — ₹' + formatPriceDisplay(r.selling) + (r.unit ? ' (' + r.unit + ')' : '')
+      ).join('<br>');
+      speak(matches.map(r => describeItem(r)).join(' '));
     }
 
     let recognition = null;
