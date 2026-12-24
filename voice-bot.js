@@ -86,18 +86,25 @@
     return dp[a.length][b.length];
   }
 
-  function similarity(a, b) {
-    if (!a || !b) return 0;
-    if (a.includes(b) || b.includes(a)) {
-      return Math.min(a.length, b.length) / Math.max(a.length, b.length);
-    }
+  // Scores how well two already-romanized strings match. Guards against two
+  // failure modes seen in practice: (1) very short item names (2-3 letter
+  // codes) scoring artificially high against almost anything just because
+  // the denominator is tiny, and (2) a query that's much longer/shorter than
+  // the candidate still being accepted via raw edit-distance ratio.
+  function fuzzyScore(a, b) {
+    if (!a || !b || b.length < 3) return 0;
+    const minLen = Math.min(a.length, b.length);
+    const maxLen = Math.max(a.length, b.length);
+    const contains = a.includes(b) || b.includes(a);
+    if (!contains && minLen / maxLen < 0.45) return 0;
+    if (contains) return minLen / maxLen;
     const dist = levenshtein(a, b);
-    return 1 - dist / Math.max(a.length, b.length);
+    return 1 - dist / maxLen;
   }
 
   // FUZZY_THRESHOLD: below this score, we'd rather say "not found" than risk
   // reading out the wrong item's price.
-  const FUZZY_THRESHOLD = 0.6;
+  const FUZZY_THRESHOLD = 0.55;
 
   function createRateVoiceBot(options) {
     const getRows = options.getRows;
@@ -150,7 +157,7 @@
         const u = new SpeechSynthesisUtterance(text);
         u.lang = 'hi-IN';
         if (chosenVoice) u.voice = chosenVoice;
-        u.rate = 0.95;
+        u.rate = 1.15;
         global.speechSynthesis.speak(u);
       } catch (err) { console.error(err); }
     }
@@ -162,26 +169,28 @@
       // 1) Fast path: direct substring match against Hindi name / English name /
       // vendor, exactly as the on-page search box does.
       const direct = rows.filter(r => (r.item_hi + ' ' + r.item_en + ' ' + r.vendor).toLowerCase().includes(f));
-      if (direct.length) return { matches: direct, fuzzy: false };
+      if (direct.length) return { matches: direct, fuzzy: false, score: 1 };
 
       // 2) Fuzzy fallback: romanize the (Devanagari) query and compare against
       // each row's English name. This is what rescues items whose Hindi name
-      // column is blank or spelled slightly differently than how the phone
+      // column is blank, or spelled slightly differently than how the phone
       // transcribed the spoken word.
-      if (!/[\u0900-\u097F]/.test(query)) return { matches: [], fuzzy: false };
+      if (!/[\u0900-\u097F]/.test(query)) return { matches: [], fuzzy: false, score: 0 };
       const romanQuery = normalizeLatin(transliterate(query));
-      if (!romanQuery) return { matches: [], fuzzy: false };
+      if (!romanQuery) return { matches: [], fuzzy: false, score: 0 };
 
       let best = [];
       let bestScore = 0;
       for (const r of rows) {
         const romanEn = normalizeLatin(r.item_en);
         if (!romanEn) continue;
-        const score = similarity(romanQuery, romanEn);
+        const score = fuzzyScore(romanQuery, romanEn);
         if (score > bestScore + 0.02) { bestScore = score; best = [r]; }
         else if (Math.abs(score - bestScore) <= 0.02 && score > 0) { best.push(r); }
       }
-      return bestScore >= FUZZY_THRESHOLD ? { matches: best, fuzzy: true } : { matches: [], fuzzy: false };
+      return bestScore >= FUZZY_THRESHOLD
+        ? { matches: best, fuzzy: true, score: bestScore }
+        : { matches: [], fuzzy: false, score: 0 };
     }
 
     function describeItem(r, caveats) {
@@ -195,20 +204,38 @@
       return msg;
     }
 
-    function handleTranscript(transcript) {
-      transcriptEl.textContent = '"' + transcript + '"';
-      const query = extractQuery(transcript);
-      if (!query) {
+    // The phone's recognizer returns several guesses for what was heard
+    // (maxAlternatives below) — often the top guess is a garbled phonetic
+    // miss on a brand/product name, while guess #2 or #3 is exact. We run
+    // matching against every alternative and keep whichever produced the
+    // most confident result, rather than only trying the first guess.
+    function handleTranscripts(transcripts) {
+      transcriptEl.textContent = '"' + transcripts[0] + '"';
+
+      let bestQuery = null;
+      let best = { matches: [], fuzzy: false, score: 0 };
+      for (const t of transcripts) {
+        const query = extractQuery(t);
+        if (!query) continue;
+        const r = findMatches(query);
+        if (r.matches.length && r.score > best.score) {
+          best = r;
+          bestQuery = query;
+        }
+        if (r.matches.length && !r.fuzzy) break; // exact match — good enough, stop looking
+      }
+
+      if (!bestQuery) {
         statusEl.textContent = 'समझ नहीं पाया';
         answerEl.textContent = 'Item ka naam dobara boliye.';
         speak('माफ़ कीजिए, समझ नहीं पाया। कृपया दोबारा बोलिए।');
         return;
       }
-      const { matches, fuzzy } = findMatches(query);
+      const { matches, fuzzy } = best;
       if (matches.length === 0) {
         statusEl.textContent = 'नहीं मिला';
-        answerEl.textContent = '"' + query + '" rate list me nahi mila.';
-        speak('माफ़ कीजिए, ' + query + ' रेट लिस्ट में नहीं मिला। हो सकता है item ka naam alag tarah se likha ho.');
+        answerEl.textContent = '"' + bestQuery + '" rate list me nahi mila.';
+        speak('माफ़ कीजिए, ' + bestQuery + ' रेट लिस्ट में नहीं मिला। हो सकता है item ka naam alag tarah se likha ho.');
         return;
       }
 
@@ -249,7 +276,7 @@
       recognition = new SR();
       recognition.lang = 'hi-IN';
       recognition.interimResults = false;
-      recognition.maxAlternatives = 1;
+      recognition.maxAlternatives = 5;
 
       listening = true;
       btn.classList.add('listening');
@@ -259,8 +286,9 @@
       answerEl.textContent = '';
 
       recognition.onresult = (e) => {
-        const transcript = e.results[0][0].transcript;
-        handleTranscript(transcript);
+        const alternatives = [];
+        for (let i = 0; i < e.results[0].length; i++) alternatives.push(e.results[0][i].transcript);
+        handleTranscripts(alternatives);
       };
       recognition.onerror = (e) => {
         statusEl.textContent = 'सुनाई नहीं दिया';
