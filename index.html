@@ -289,6 +289,33 @@
 .supplier-note{margin-top:7px;font-size:11px;color:#8a6414;background:var(--warn-bg);padding:7px 9px;border-radius:7px}
 @media(max-width:520px){.supplier-toolbar{grid-template-columns:1fr}}
 
+/* Voice rate-bot */
+#voiceBotBtn{
+  position:fixed;right:16px;bottom:16px;z-index:950;width:56px;height:56px;border-radius:50%;
+  border:none;background:var(--accent);color:#fff;font-size:24px;cursor:pointer;
+  box-shadow:0 4px 14px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;
+}
+#voiceBotBtn.listening{background:#c0392b;animation:voiceBotPulse 1.1s infinite}
+#voiceBotBtn[hidden]{display:none}
+@keyframes voiceBotPulse{
+  0%{box-shadow:0 4px 14px rgba(192,57,43,.35),0 0 0 0 rgba(192,57,43,.45)}
+  70%{box-shadow:0 4px 14px rgba(192,57,43,.35),0 0 0 14px rgba(192,57,43,0)}
+  100%{box-shadow:0 4px 14px rgba(192,57,43,.35),0 0 0 0 rgba(192,57,43,0)}
+}
+#voiceBotPanel{
+  position:fixed;right:16px;bottom:82px;z-index:950;max-width:280px;background:#fff;
+  border:1.5px solid var(--accent);border-radius:14px;padding:12px 14px;box-shadow:0 8px 24px rgba(0,0,0,.2);
+  font-size:13px;line-height:1.5;
+}
+#voiceBotPanel[hidden]{display:none}
+#voiceBotPanel .vb-status{font-weight:700;color:var(--accent-dark);margin-bottom:4px}
+#voiceBotPanel .vb-transcript{color:var(--muted);font-style:italic;margin-bottom:4px;overflow-wrap:anywhere}
+#voiceBotPanel .vb-answer{color:var(--ink);overflow-wrap:anywhere}
+@media(max-width:380px){
+  #voiceBotBtn{width:50px;height:50px;font-size:21px;right:12px;bottom:12px}
+  #voiceBotPanel{right:12px;bottom:72px;max-width:calc(100vw - 24px)}
+}
+
 </style>
 </head>
 <body>
@@ -439,6 +466,12 @@
   </div>
 </div>
 <div id="toastHost"></div>
+<button id="voiceBotBtn" title="Bol kar rate poochein" aria-label="Bol kar rate poochein">🎤</button>
+<div id="voiceBotPanel" hidden>
+  <div class="vb-status" id="vbStatus">सुन रहा हूँ…</div>
+  <div class="vb-transcript" id="vbTranscript"></div>
+  <div class="vb-answer" id="vbAnswer"></div>
+</div>
 <div id="pdfRenderArea" style="position:absolute; left:-9999px; top:0; width:700px; background:#fff;"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -1576,6 +1609,151 @@ document.getElementById('saveSupplierBtn').addEventListener('click',async()=>{
   console.error(err);showToast('Supplier save nahi hua: '+err.message,'err');
  }finally{btn.disabled=false;btn.textContent='Save supplier';}
 });
+
+// ====== VOICE RATE BOT (Hindi) — "chinni kya bhav hai" style voice queries ======
+(function () {
+  const btn = document.getElementById('voiceBotBtn');
+  const panel = document.getElementById('voiceBotPanel');
+  const statusEl = document.getElementById('vbStatus');
+  const transcriptEl = document.getElementById('vbTranscript');
+  const answerEl = document.getElementById('vbAnswer');
+
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR || !window.speechSynthesis) {
+    // Voice input/output isn't supported in this browser (e.g. iOS Safari) — hide the mic entirely.
+    btn.hidden = true;
+    return;
+  }
+
+  // Common Hindi question phrasing to strip out of what was heard, so
+  // "चीनी का भाव क्या है" becomes just "चीनी" before searching the rate list.
+  // Longer, more specific phrases are listed first so they match before the
+  // shorter words inside them get stripped individually.
+  const FILLER_WORDS = [
+    'का भाव क्या है', 'की कीमत क्या है', 'का रेट क्या है', 'का दाम क्या है',
+    'के भाव क्या है', 'के रेट क्या है',
+    'कितने का है', 'कितने की है', 'कितना है', 'कितने में है',
+    'बता दो', 'बतादो', 'बताओ', 'बोलो',
+    'का भाव', 'की कीमत', 'का रेट', 'का दाम', 'के भाव', 'के रेट',
+    'भाव क्या है', 'रेट क्या है', 'दाम क्या है', 'कीमत क्या है',
+    'चाहिए', 'भाव', 'रेट', 'दाम', 'कीमत', 'क्या है', 'है', 'का', 'की', 'के'
+  ];
+
+  function extractQuery(transcript) {
+    let q = ' ' + transcript.trim() + ' ';
+    FILLER_WORDS.forEach(w => { q = q.split(' ' + w + ' ').join(' '); });
+    q = q.replace(/\s+/g, ' ').trim();
+    return q || transcript.trim();
+  }
+
+  let hindiVoice = null;
+  function pickVoice() {
+    const voices = window.speechSynthesis.getVoices();
+    hindiVoice = voices.find(v => v.lang === 'hi-IN') || voices.find(v => v.lang && v.lang.startsWith('hi')) || null;
+  }
+  pickVoice();
+  window.speechSynthesis.onvoiceschanged = pickVoice;
+
+  function speak(text) {
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'hi-IN';
+      if (hindiVoice) u.voice = hindiVoice;
+      u.rate = 0.95;
+      window.speechSynthesis.speak(u);
+    } catch (err) { console.error(err); }
+  }
+
+  function findMatches(query) {
+    const f = query.toLowerCase();
+    return allRows.filter(r => (r.item_hi + ' ' + r.item_en + ' ' + r.vendor).toLowerCase().includes(f));
+  }
+
+  function describeItem(r) {
+    const name = r.item_hi || r.item_en || 'yeh item';
+    let msg = name + ' का रेट ';
+    msg += (r.rate ? r.rate + ' रुपये है' : 'अभी दर्ज नहीं है');
+    if (r.selling) msg += ', होलसेल प्राइस ' + r.selling + ' रुपये है';
+    if (r.unit) msg += ' (' + r.unit + ' के हिसाब से)';
+    msg += '।';
+    return msg;
+  }
+
+  function handleTranscript(transcript) {
+    transcriptEl.textContent = '"' + transcript + '"';
+    const query = extractQuery(transcript);
+    if (!query) {
+      statusEl.textContent = 'समझ नहीं पाया';
+      answerEl.textContent = 'Item ka naam dobara boliye.';
+      speak('माफ़ कीजिए, समझ नहीं पाया। कृपया दोबारा बोलिए।');
+      return;
+    }
+    const matches = findMatches(query);
+    if (matches.length === 0) {
+      statusEl.textContent = 'नहीं मिला';
+      answerEl.textContent = '"' + query + '" rate list me nahi mila.';
+      speak('माफ़ कीजिए, ' + query + ' रेट लिस्ट में नहीं मिला।');
+    } else {
+      const r = matches[0];
+      statusEl.textContent = matches.length > 1 ? (matches.length + ' items mile, pehla:') : 'मिल गया';
+      answerEl.textContent = (r.item_hi || r.item_en) + ' — Rate: ₹' + (r.rate || '—') +
+        (r.selling ? ', Wholesale: ₹' + r.selling : '') + (r.unit ? ' (' + r.unit + ')' : '');
+      speak(describeItem(r));
+    }
+  }
+
+  let recognition = null;
+  let listening = false;
+  let hidePanelTimer = null;
+
+  function startListening() {
+    if (listening) return;
+    if (hidePanelTimer) clearTimeout(hidePanelTimer);
+    recognition = new SR();
+    recognition.lang = 'hi-IN';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    listening = true;
+    btn.classList.add('listening');
+    panel.hidden = false;
+    statusEl.textContent = 'सुन रहा हूँ… बोलिए';
+    transcriptEl.textContent = '';
+    answerEl.textContent = '';
+
+    recognition.onresult = (e) => {
+      const transcript = e.results[0][0].transcript;
+      handleTranscript(transcript);
+    };
+    recognition.onerror = (e) => {
+      statusEl.textContent = 'सुनाई नहीं दिया';
+      answerEl.textContent = e.error === 'not-allowed'
+        ? 'Microphone ki permission allow karein.'
+        : 'Dobara mic button dabayein aur try karein.';
+    };
+    recognition.onend = () => {
+      listening = false;
+      btn.classList.remove('listening');
+      hidePanelTimer = setTimeout(() => { panel.hidden = true; }, 6000);
+    };
+    try {
+      recognition.start();
+    } catch (err) {
+      listening = false;
+      btn.classList.remove('listening');
+      panel.hidden = true;
+    }
+  }
+
+  btn.addEventListener('click', () => {
+    if (listening) {
+      if (recognition) recognition.stop();
+      return;
+    }
+    startListening();
+  });
+})();
 
 loadData(true);
 setInterval(() => loadData(false), 30000);
