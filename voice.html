@@ -200,6 +200,17 @@
     speak(rows.map(spokenLine).join(' '));
   }
 
+  // Why the mic failed, in words the user can act on. The code is shown too.
+  const MIC_HELP = {
+    'not-allowed': 'माइक की अनुमति बंद है। Chrome में ⋮ → Settings → Site settings → Microphone में इस साइट को Allow कीजिए, और फ़ोन Settings में Chrome को Microphone की अनुमति दीजिए।',
+    'service-not-allowed': 'फ़ोन की आवाज़ पहचानने वाली सेवा बंद है। Google app और "Speech Recognition & Synthesis" को update/enable कीजिए और Microphone की अनुमति दीजिए।',
+    'audio-capture': 'माइक नहीं मिल रहा। देखिए कोई दूसरा app (call, recorder) माइक इस्तेमाल तो नहीं कर रहा।',
+    'network': 'आवाज़ पहचानने के लिए internet चाहिए। connection check कीजिए।',
+    'language-not-supported': 'हिन्दी आवाज़ पहचान इस फ़ोन में चालू नहीं है। Google app की Voice settings में हिन्दी जोड़िए।',
+    'no-speech': 'कुछ सुनाई नहीं दिया। mic दबाकर दोबारा बोलिए।'
+  };
+  const micHelp = code => (MIC_HELP[code] || 'माइक चालू नहीं हो पाया। पेज को Chrome में खोलकर दोबारा कोशिश कीजिए।') + ' [' + code + ']';
+
   let recognition = null;
   function listen() {
     if (recognition) { recognition.stop(); return; }
@@ -217,14 +228,12 @@
     };
     rec.onerror = e => {
       answered = true;
-      message(e.error === 'not-allowed'
-        ? 'Microphone ki permission allow karein.'
-        : 'सुनाई नहीं दिया — mic दबाकर दोबारा बोलिए');
+      message(micHelp(e.error));
     };
     rec.onend = () => {
       recognition = null;
       btn.classList.remove('listening');
-      if (!answered) message('सुनाई नहीं दिया — mic दबाकर दोबारा बोलिए');
+      if (!answered) message(micHelp('no-result'));
     };
 
     $('results').hidden = false;
@@ -232,7 +241,11 @@
     $('vbTranscript').textContent = '';
     message('सुन रहा हूँ… बोलिए');
     btn.classList.add('listening');
-    try { rec.start(); } catch (err) { rec.onend(); }
+    try { rec.start(); } catch (err) {
+      answered = true;
+      rec.onend();
+      message(micHelp(err.name));
+    }
   }
 
   if (SR) {
