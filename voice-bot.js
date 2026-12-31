@@ -1,5 +1,5 @@
-// Shared Hindi voice rate-bot logic — used by both index.html (full rate-list app)
-// and voice.html (standalone mic-only shortcut page for Android home screen).
+// Hindi voice rate-bot logic for the floating mic in index.html (full rate-list
+// app). voice.html has its own table view, with search in voice-search.js.
 //
 // Usage:
 //   createRateVoiceBot({
