@@ -159,13 +159,13 @@
   function priceText(value) {
     const s = String(value == null ? '' : value).trim();
     if (!s) return '—';
-    return /^[\d.]+(\s*\/\s*[\d.]+)?$/.test(s) ? '₹' + s.replace(/\s*\/\s*/, '–') : s;
+    return /^[\d.]+(\s*[\/-]\s*[\d.]+)?$/.test(s) ? '₹' + s.replace(/\s*[\/-]\s*/, '–') : s;
   }
   // The purchase rate is shown on screen only. It is never read aloud, so a
   // customer standing nearby does not hear it.
   function spokenLine(r) {
     const s = String(r.selling).trim();
-    const price = s ? s.replace(/\s*\/\s*/, ' से ') + ' रुपये' : 'दर्ज नहीं है';
+    const price = s ? s.replace(/\s*[\/-]\s*/, ' से ') + ' रुपये' : 'दर्ज नहीं है';
     return (r.item_hi || r.item_en) + ', ' + price + '।';
   }
 

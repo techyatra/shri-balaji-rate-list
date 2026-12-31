@@ -39,7 +39,8 @@
       else if (/[a-z0-9]/.test(c[i])) out += c[i];
     }
     return out.replace(/ee/g, 'i').replace(/oo/g, 'u').replace(/aa/g, 'a')
-      .replace(/w/g, 'v').replace(/ph/g, 'f').replace(/z/g, 'j');
+      .replace(/w/g, 'v').replace(/ph/g, 'f').replace(/z/g, 'j')
+      .replace(/([a-z])\1+/g, '$1');
   }
 
   function distance(a, b) {
@@ -60,10 +61,11 @@
     const a = roman(spoken), b = roman(name);
     if (!a || !b) return 0;
     if (a === b) return 3;
-    if (a.length >= 3 && b.startsWith(a)) return 2;
-    // Short words differ by one letter too easily (dal/tel), so need 4+ letters.
+    if (a.length >= 4 && b.startsWith(a)) return 2;
+    // Short words differ by one letter too easily (dal/tel), so need 4+ letters
+    // and the same first letter.
     const len = Math.max(a.length, b.length);
-    return Math.min(a.length, b.length) >= 4 && distance(a, b) <= Math.floor(len / 4) ? 1 : 0;
+    return a[0] === b[0] && Math.min(a.length, b.length) >= 4 && distance(a, b) <= Math.floor(len / 4) ? 1 : 0;
   }
 
   function search(rows, query) {
@@ -73,10 +75,16 @@
       const group = SAME.find(g => g.some(w => clean(w) === t));
       return group ? [t].concat(group.map(clean)) : [t];
     });
-    const scored = rows.map(row => {
+    const table = rows.map(row => {
       const name = words(row.item_hi + ' ' + row.item_en);
-      const per = variants.map(v => Math.max(0, ...v.map(t => Math.max(0, ...name.map(n => wordScore(t, n))))));
-      return { row, hits: per.filter(Boolean).length, score: per.reduce((a, b) => a + b, 0) };
+      return { row, per: variants.map(v => Math.max(0, ...v.map(t => Math.max(0, ...name.map(n => wordScore(t, n)))))) };
+    });
+    // A close spelling counts only for a word that no item has as it is, so
+    // "साबुन" does not also bring "साबुत".
+    const min = variants.map((_, i) => table.some(s => s.per[i] >= 2) ? 2 : 1);
+    const scored = table.map(({ row, per }) => {
+      const good = per.filter((p, i) => p >= min[i]);
+      return { row, hits: good.length, score: good.reduce((a, b) => a + b, 0) };
     });
     // Prefer items matching every spoken word; otherwise the most words.
     const hits = Math.max(0, ...scored.map(s => s.hits));
