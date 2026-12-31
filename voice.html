@@ -207,7 +207,8 @@
     'audio-capture': 'माइक नहीं मिल रहा। देखिए कोई दूसरा app (call, recorder) माइक इस्तेमाल तो नहीं कर रहा।',
     'network': 'आवाज़ पहचानने के लिए internet चाहिए। connection check कीजिए।',
     'language-not-supported': 'हिन्दी आवाज़ पहचान इस फ़ोन में चालू नहीं है। Google app की Voice settings में हिन्दी जोड़िए।',
-    'no-speech': 'कुछ सुनाई नहीं दिया। mic दबाकर दोबारा बोलिए।'
+    'no-speech': 'कुछ सुनाई नहीं दिया। mic दबाकर दोबारा बोलिए।',
+    'no-audio': 'माइक से आवाज़ आनी शुरू ही नहीं हुई। फ़ोन का Microphone access और Google app की माइक अनुमति देखिए, फिर पेज reload कीजिए।'
   };
   const micHelp = code => (MIC_HELP[code] || 'माइक चालू नहीं हो पाया। पेज को Chrome में खोलकर दोबारा कोशिश कीजिए।') + ' [' + code + ']';
 
@@ -222,15 +223,28 @@
     let answered = false;
     const message = text => { $('vbStatus').textContent = text; };
 
+    // Some phones start listening and then report nothing at all, not even an error.
+    const watchdog = setTimeout(() => {
+      answered = true;
+      rec.abort();
+      recognition = null;
+      btn.classList.remove('listening');
+      message(micHelp('no-audio'));
+    }, 8000);
+    rec.onaudiostart = () => clearTimeout(watchdog);
+
     rec.onresult = e => {
+      clearTimeout(watchdog);
       answered = true;
       showResults(RateSearch.best(allRows, Array.from(e.results[0], a => a.transcript)));
     };
     rec.onerror = e => {
+      clearTimeout(watchdog);
       answered = true;
       message(micHelp(e.error));
     };
     rec.onend = () => {
+      clearTimeout(watchdog);
       recognition = null;
       btn.classList.remove('listening');
       if (!answered) message(micHelp('no-result'));
